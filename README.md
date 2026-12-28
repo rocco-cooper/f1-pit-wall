@@ -1,0 +1,49 @@
+# F1 pit wall
+
+A 2D Formula 1 pit wall and strategy simulator. One car laps one circuit on tires
+that wear out, and you decide when to pit and what to fit.
+
+```sh
+npm install
+npm run dev      # start the app
+npm test         # run the engine tests
+npm run build    # type-check and build
+```
+
+## Structure
+
+```
+src/
+  sim/                 Pure TypeScript engine. No React, no browser APIs.
+    track.ts           Turns control points into an evenly sampled track
+    car.ts             Car limits, corner and braking speeds, acceleration
+    tires.ts           Compounds, wear and grip
+    simulation.ts      State, fixed-step loop, lap timing, pit stops
+    tracks/            Circuit layouts
+    index.ts           Public API; the UI imports only from here
+  hooks/useSimulation  Connects the engine to animation frames
+  components/          Track map, telemetry strip, pit and playback controls
+```
+
+The engine uses SI units and a fixed time step, so the same inputs give the same
+result at any frame rate. The UI converts units for display.
+
+## How tires and pit stops work
+
+- Wear runs from 0 (new) to 1 (fully worn) and grows with distance. Compound
+  numbers are in `COMPOUNDS` in `tires.ts`.
+- Grip scales the car's cornering and braking. Speed limits are rescaled from the
+  current grip on every step.
+- A requested stop happens at the end of the lap. The car waits on the start line
+  for `PitSpec.laneTime`, then rejoins at `exitSpeed` on new tires. The stop counts
+  towards the following lap.
+
+## Where the next features go
+
+- **Weather:** add it to `SimConfig` if fixed, or `SimState` if it changes, and
+  multiply it into the grip in `drive()`.
+- **Brake temperatures:** add a field to `SimState` and update it in `drive()`.
+  Rescaling limits by grip assumes cornering and braking change together, so a
+  brakes-only effect needs `computeCornerLimits` rerun.
+- **Ghost laps:** states are never mutated, so record `lapTime` and `distance`
+  each step and draw the ghost with `pointAt`.

@@ -1,0 +1,10 @@
+{
+  // Checks the engine without DOM types, so browser APIs in src/sim fail the build.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src/sim"],
+  "exclude": ["src/sim/**/*.test.ts"]
+}

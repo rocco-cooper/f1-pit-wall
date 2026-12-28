@@ -1,0 +1,13 @@
+/** Seconds as m:ss.mmm, truncated the way timing screens do. */
+export function formatLapTime(seconds: number): string {
+  // The epsilon stops values like 1.001 (stored as 1.00099...) losing a millisecond.
+  const ms = Math.floor(seconds * 1000 + 1e-6)
+  const minutes = Math.floor(ms / 60_000)
+  const wholeSeconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
+  const millis = String(ms % 1000).padStart(3, '0')
+  return `${minutes}:${wholeSeconds}.${millis}`
+}
+
+export function toKmh(metresPerSecond: number): number {
+  return Math.round(metresPerSecond * 3.6)
+}

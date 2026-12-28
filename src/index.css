@@ -1,0 +1,25 @@
+@import '@fontsource-variable/saira/wdth.css';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Saira Variable', system-ui, sans-serif;
+
+  --color-dusk: #1a2a33;
+  --color-board: #0c1519;
+  --color-asphalt: #40545f;
+  --color-edge: #7e939e;
+  --color-chalk: #e8eff2;
+  --color-mist: #a3b5be;
+  --color-marker: #ffdc2e;
+  --color-soft: #ff4b45;
+}
+
+@layer base {
+  body {
+    @apply bg-dusk font-sans text-chalk antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-3 outline-chalk;
+  }
+}
