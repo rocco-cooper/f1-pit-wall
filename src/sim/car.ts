@@ -1,6 +1,6 @@
 import { sampleAt, type Track } from './track'
 
-/** Performance limits in SI units, at a grip of 1. */
+/** Performance limits in SI units, at a grip of 1 and with no fuel on board. */
 export interface CarSpec {
   /** m/s */
   readonly topSpeed: number
@@ -10,6 +10,10 @@ export interface CarSpec {
   readonly braking: number
   /** Sideways grip in corners, m/s² */
   readonly cornering: number
+  /** Car and driver without fuel, kg */
+  readonly dryMass: number
+  /** kg */
+  readonly fuelPerKm: number
 }
 
 export const DEFAULT_CAR: CarSpec = {
@@ -17,6 +21,8 @@ export const DEFAULT_CAR: CarSpec = {
   acceleration: 15,
   braking: 38,
   cornering: 32,
+  dryMass: 800,
+  fuelPerKm: 0.35,
 }
 
 /**
@@ -53,20 +59,20 @@ export function speedLimitAt(
   return Math.min(car.topSpeed, Math.sqrt(grip) * sampleAt(track, cornerLimits, distance))
 }
 
-/** Speed after `dt` seconds of driving as fast as the limits allow. */
+/** Speed after `dt` seconds of full throttle, held to `limit`. Fuel weight slows it down. */
 export function nextSpeed(
   speed: number,
-  distance: number,
-  dt: number,
-  track: Track,
+  limit: number,
+  fuel: number,
   car: CarSpec,
-  cornerLimits: readonly number[],
-  grip: number,
+  dt: number,
 ): number {
-  const drive = car.acceleration * (1 - (speed / car.topSpeed) ** 2)
-  const accelerated = speed + drive * dt
-  return Math.min(
-    accelerated,
-    speedLimitAt(track, car, cornerLimits, grip, distance + speed * dt),
-  )
+  const weightFactor = car.dryMass / (car.dryMass + fuel)
+  const drive = car.acceleration * weightFactor * (1 - (speed / car.topSpeed) ** 2)
+  return Math.min(speed + drive * dt, limit)
+}
+
+/** Fuel left in kg after covering `metres`. Stops at 0. */
+export function burnFuel(fuel: number, car: CarSpec, metres: number): number {
+  return Math.max(0, fuel - (car.fuelPerKm * metres) / 1000)
 }

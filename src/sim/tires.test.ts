@@ -12,7 +12,13 @@ import {
 import { testCircuit } from './tracks/testCircuit'
 
 const create = (startingCompound: TireCompound = 'medium') =>
-  createSimulation({ track: testCircuit, car: DEFAULT_CAR, pit: DEFAULT_PIT, startingCompound })
+  createSimulation({
+    track: testCircuit,
+    car: DEFAULT_CAR,
+    pit: DEFAULT_PIT,
+    startingCompound,
+    startingFuel: 100,
+  })
 
 /** Runs until the given lap begins. */
 function runToLap(sim: Simulation, lap: number) {
@@ -36,8 +42,8 @@ describe('tires', () => {
   })
 
   it('loses grip as it wears', () => {
-    expect(tireGrip({ compound: 'hard', wear: 0 })).toBe(COMPOUNDS.hard.baseGrip)
-    expect(tireGrip({ compound: 'hard', wear: 1 })).toBeCloseTo(
+    expect(tireGrip({ compound: 'hard', wear: 0, temperature: 95 })).toBe(COMPOUNDS.hard.baseGrip)
+    expect(tireGrip({ compound: 'hard', wear: 1, temperature: 95 })).toBeCloseTo(
       COMPOUNDS.hard.baseGrip * (1 - GRIP_LOSS_WHEN_WORN),
     )
   })
@@ -99,7 +105,7 @@ describe('pit stop', () => {
     expect(before.speed).toBeGreaterThan(0)
 
     const stopped = runToLap(sim, 2)
-    expect(stopped.tires).toEqual({ compound: 'hard', wear: 0 })
+    expect(stopped.tires).toEqual(freshTires('hard'))
     expect(stopped.boxRequest).toBeNull()
     expect(stopped.speed).toBe(0)
     expect(stopped.distance).toBe(0)

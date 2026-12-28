@@ -1,6 +1,7 @@
-import { computeCornerLimits, nextSpeed, type CarSpec } from './car'
+import { burnFuel, computeCornerLimits, nextSpeed, speedLimitAt, type CarSpec } from './car'
+import { nextBrakeTemp, nextTireTemp, STARTING_BRAKE_TEMP, type ThermalLoad } from './thermal'
 import { freshTires, tireGrip, wearTires, type TireCompound, type TireState } from './tires'
-import type { Track } from './track'
+import { sampleAt, type Track } from './track'
 
 /** Everything that changes while the simulation runs. Never mutated in place. */
 export interface SimState {
@@ -15,6 +16,10 @@ export interface SimState {
   /** m/s */
   readonly speed: number
   readonly tires: TireState
+  /** °C */
+  readonly brakeTemp: number
+  /** kg */
+  readonly fuel: number
   /** Compound to fit at the end of this lap, or null to stay out. */
   readonly boxRequest: TireCompound | null
   /** Seconds left in the pit lane, or 0 when on track. */
@@ -38,6 +43,8 @@ export interface SimConfig {
   readonly car: CarSpec
   readonly pit: PitSpec
   readonly startingCompound: TireCompound
+  /** kg */
+  readonly startingFuel: number
 }
 
 export interface Simulation {
@@ -48,7 +55,7 @@ export interface Simulation {
   /** Pits at the end of this lap. Call again to change the compound. */
   requestBox(compound: TireCompound): SimState
   cancelBox(): SimState
-  /** Puts the car back on the start line, at rest, on lap 1 with new starting tires. */
+  /** Puts the car back on the start line, at rest, on lap 1 with new tires and full fuel. */
   reset(): SimState
 }
 
@@ -63,6 +70,8 @@ export function initialState(config: SimConfig): SimState {
     distance: 0,
     speed: 0,
     tires: freshTires(config.startingCompound),
+    brakeTemp: STARTING_BRAKE_TEMP,
+    fuel: config.startingFuel,
     boxRequest: null,
     pitTimeLeft: 0,
   }
@@ -100,6 +109,8 @@ export function createSimulation(config: SimConfig): Simulation {
   }
 }
 
+const PARKED: ThermalLoad = { brakingWork: 0, corneringWork: 0, speed: 0 }
+
 function step(
   state: SimState,
   config: SimConfig,
@@ -108,17 +119,22 @@ function step(
 ): SimState {
   if (state.pitTimeLeft === 0) return drive(state, config, cornerLimits, dt)
 
+  // The new tires stay at blanket temperature, but the brakes cool.
+  const waited = Math.min(state.pitTimeLeft, dt)
+  const brakeTemp = nextBrakeTemp(state.brakeTemp, PARKED, waited)
+  const lapTime = state.lapTime + waited
   if (state.pitTimeLeft > dt) {
-    return { ...state, lapTime: state.lapTime + dt, pitTimeLeft: state.pitTimeLeft - dt }
+    return { ...state, lapTime, brakeTemp, pitTimeLeft: state.pitTimeLeft - dt }
   }
   // The stop ends partway through this step. Drive for the rest of it.
   const released: SimState = {
     ...state,
-    lapTime: state.lapTime + state.pitTimeLeft,
+    lapTime,
+    brakeTemp,
     pitTimeLeft: 0,
     speed: config.pit.exitSpeed,
   }
-  return drive(released, config, cornerLimits, dt - state.pitTimeLeft)
+  return drive(released, config, cornerLimits, dt - waited)
 }
 
 function drive(
@@ -128,26 +144,41 @@ function drive(
   dt: number,
 ): SimState {
   const grip = tireGrip(state.tires)
-  const speed = nextSpeed(state.speed, state.distance, dt, track, car, cornerLimits, grip)
+  const ahead = state.distance + state.speed * dt
+  const limit = speedLimitAt(track, car, cornerLimits, grip, ahead)
+  const speed = nextSpeed(state.speed, limit, state.fuel, car, dt)
   const travelled = ((state.speed + speed) / 2) * dt
   const distance = state.distance + travelled
-  const tires = wearTires(state.tires, travelled)
 
-  if (distance < track.length) {
-    return { ...state, speed, distance, tires, lapTime: state.lapTime + dt }
+  const curvature = sampleAt(track, track.curvature, state.distance)
+  const load: ThermalLoad = {
+    brakingWork: Math.max(0, (state.speed ** 2 - speed ** 2) / 2),
+    corneringWork: speed ** 2 * curvature * travelled,
+    speed,
   }
+  const moved: SimState = {
+    ...state,
+    speed,
+    distance,
+    lapTime: state.lapTime + dt,
+    tires: {
+      ...wearTires(state.tires, travelled),
+      temperature: nextTireTemp(state.tires.temperature, load, dt),
+    },
+    brakeTemp: nextBrakeTemp(state.brakeTemp, load, dt),
+    fuel: burnFuel(state.fuel, car, travelled),
+  }
+  if (distance < track.length) return moved
 
   // Split the step at the line, so lap times are finer than one step.
   const beforeLine = ((track.length - state.distance) / travelled) * dt
   const afterLine = dt - beforeLine
   const newLap: SimState = {
-    ...state,
+    ...moved,
     lap: state.lap + 1,
     lapTime: afterLine,
     lastLapTime: state.lapTime + beforeLine,
     distance: distance - track.length,
-    speed,
-    tires,
   }
   if (state.boxRequest === null) return newLap
 

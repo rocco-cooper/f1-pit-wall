@@ -1,0 +1,35 @@
+import type { SimState } from '../sim'
+import { COMPOUND_NAMES, TireRing } from './compounds'
+
+/** Shows a queued stop, then the time left in the pit lane. Keeps its height when empty. */
+export function PitStatus({ state }: { state: SimState }) {
+  const { boxRequest, pitTimeLeft, tires, lap } = state
+  const inPits = pitTimeLeft > 0
+  const compound = inPits ? tires.compound : boxRequest
+
+  return (
+    <div className="flex h-9 items-stretch px-5 pt-1 text-lg leading-none sm:px-8">
+      <p role="status" className="flex items-stretch">
+        {compound && (
+          <>
+            <strong
+              className={`flex items-center rounded-l-sm px-3 font-bold text-board ${inPits ? 'bg-chalk' : 'bg-marker'}`}
+            >
+              {inPits ? 'IN PIT LANE' : 'BOX'}
+            </strong>
+            <span className={`flex items-center gap-2 bg-board px-3 ${inPits ? '' : 'rounded-r-sm'}`}>
+              <TireRing compound={compound} className="size-4 border-3" />
+              {COMPOUND_NAMES[compound]}
+              {!inPits && `, end of lap ${lap}`}
+            </span>
+          </>
+        )}
+      </p>
+      {inPits && (
+        <p className="flex items-center rounded-r-sm bg-board pr-3 font-semibold tabular-nums">
+          {Math.ceil(pitTimeLeft)} s
+        </p>
+      )}
+    </div>
+  )
+}

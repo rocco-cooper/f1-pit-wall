@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SimState, TireCompound } from '../sim'
 import { Button } from './Button'
-import { COMPOUND_NAMES, COMPOUND_OPTIONS, TireRing } from './compounds'
+import { COMPOUND_OPTIONS, TireRing } from './compounds'
 
 interface PitControlsProps {
   state: SimState
@@ -49,13 +49,6 @@ export function PitControls({ state, onBox, onCancel }: PitControlsProps) {
       >
         {boxing ? 'Cancel stop' : 'Box this lap'}
       </Button>
-      <p className="min-h-6 text-mist max-sm:basis-full">{describeStop(state)}</p>
     </div>
   )
-}
-
-function describeStop({ pitTimeLeft, boxRequest, lap }: SimState): string {
-  if (pitTimeLeft > 0) return `In the pits for ${Math.ceil(pitTimeLeft)} s`
-  if (boxRequest) return `${COMPOUND_NAMES[boxRequest]} tires at the end of lap ${lap}`
-  return ''
 }

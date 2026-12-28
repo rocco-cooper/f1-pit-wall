@@ -16,6 +16,7 @@ const CONFIG: SimConfig = {
   car: DEFAULT_CAR,
   pit: DEFAULT_PIT,
   startingCompound: 'medium',
+  startingFuel: 100,
 }
 const create = () => createSimulation(CONFIG)
 

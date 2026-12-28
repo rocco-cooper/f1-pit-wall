@@ -12,6 +12,10 @@
   --color-mist: #a3b5be;
   --color-marker: #ffdc2e;
   --color-soft: #ff4b45;
+
+  --color-cold: #6bbcf7;
+  --color-optimal: #63d391;
+  --color-hot: #ff6f62;
 }
 
 @layer base {

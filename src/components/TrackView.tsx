@@ -10,9 +10,12 @@ const MARGIN = 45
 interface TrackViewProps {
   track: Track
   car: Vec2
+  /** A stop is queued for the end of this lap. */
+  boxing: boolean
+  inPits: boolean
 }
 
-export function TrackView({ track, car }: TrackViewProps) {
+export function TrackView({ track, car, boxing, inPits }: TrackViewProps) {
   return (
     <svg
       viewBox={viewBoxFor(track)}
@@ -20,31 +23,41 @@ export function TrackView({ track, car }: TrackViewProps) {
       role="img"
       aria-label={`Map of ${track.name} showing the car's position`}
     >
-      <Circuit track={track} />
+      <Circuit track={track} boxing={boxing} />
+      {boxing && (
+        <circle
+          cx={car.x}
+          cy={car.y}
+          r={CAR_RADIUS * 1.9}
+          strokeWidth={9}
+          className="fill-none stroke-marker motion-safe:animate-pulse"
+        />
+      )}
       <circle
         cx={car.x}
         cy={car.y}
         r={CAR_RADIUS}
-        strokeWidth={10}
-        className="fill-marker stroke-board"
+        strokeWidth={inPits ? 14 : 10}
+        className={inPits ? 'fill-board stroke-chalk' : 'fill-marker stroke-board'}
       />
     </svg>
   )
 }
 
 /** The static part of the map. Memoised so only the car re-renders each frame. */
-const Circuit = memo(function Circuit({ track }: { track: Track }) {
+const Circuit = memo(function Circuit({ track, boxing }: { track: Track; boxing: boolean }) {
   const outline = `M${track.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`
   return (
     <g fill="none" strokeLinejoin="round">
       <path d={outline} strokeWidth={EDGE_WIDTH} className="stroke-edge" />
       <path d={outline} strokeWidth={ROAD_WIDTH} className="stroke-asphalt" />
-      <StartLine track={track} />
+      <StartLine track={track} boxing={boxing} />
     </g>
   )
 })
 
-function StartLine({ track }: { track: Track }) {
+/** Turns yellow when the car will stop there at the end of the lap. */
+function StartLine({ track, boxing }: { track: Track; boxing: boolean }) {
   const { x, y } = pointAt(track, 0)
   const ahead = pointAt(track, track.spacing)
   const angle = (Math.atan2(ahead.y - y, ahead.x - x) * 180) / Math.PI
@@ -54,7 +67,7 @@ function StartLine({ track }: { track: Track }) {
       y1={-reach}
       y2={reach}
       strokeWidth={12}
-      className="stroke-chalk"
+      className={boxing ? 'stroke-marker' : 'stroke-chalk'}
       transform={`translate(${x} ${y}) rotate(${angle})`}
     />
   )

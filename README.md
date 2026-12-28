@@ -1,7 +1,7 @@
 # F1 pit wall
 
-A 2D Formula 1 pit wall and strategy simulator. One car laps one circuit on tires
-that wear out, and you decide when to pit and what to fit.
+A 2D Formula 1 pit wall and strategy simulator. One car laps one circuit, burning
+fuel and wearing out its tires, and you decide when to pit and what to fit.
 
 ```sh
 npm install
@@ -16,8 +16,9 @@ npm run build    # type-check and build
 src/
   sim/                 Pure TypeScript engine. No React, no browser APIs.
     track.ts           Turns control points into an evenly sampled track
-    car.ts             Car limits, corner and braking speeds, acceleration
+    car.ts             Car limits, corner and braking speeds, acceleration, fuel
     tires.ts           Compounds, wear and grip
+    thermal.ts         Tire and brake heating, cooling and working windows
     simulation.ts      State, fixed-step loop, lap timing, pit stops
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
@@ -38,12 +39,21 @@ result at any frame rate. The UI converts units for display.
   for `PitSpec.laneTime`, then rejoins at `exitSpeed` on new tires. The stop counts
   towards the following lap.
 
+## Temperatures and fuel
+
+- Braking and cornering heat the tires; braking heats the brakes. Both cool towards
+  the air temperature, faster at higher speed.
+- Tires have full grip from 85 to 105 °C and lose up to 8% outside it. New tires
+  start at 70 °C, so an out lap is slightly slower.
+- Brake temperature is only shown; it doesn't affect braking.
+- Fuel burns with distance and its weight slows acceleration. It isn't refilled in
+  the pits, and an empty tank doesn't stop the car.
+
 ## Where the next features go
 
 - **Weather:** add it to `SimConfig` if fixed, or `SimState` if it changes, and
   multiply it into the grip in `drive()`.
-- **Brake temperatures:** add a field to `SimState` and update it in `drive()`.
-  Rescaling limits by grip assumes cornering and braking change together, so a
-  brakes-only effect needs `computeCornerLimits` rerun.
+- **Brake fade:** rescaling limits by grip assumes cornering and braking change
+  together, so a brakes-only effect needs `computeCornerLimits` rerun.
 - **Ghost laps:** states are never mutated, so record `lapTime` and `distance`
   each step and draw the ghost with `pointAt`.
