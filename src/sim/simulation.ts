@@ -3,6 +3,7 @@ import { extendTrace, NEW_TRACE, type GhostLap, type LapTrace } from './ghost'
 import { nextBrakeTemp, nextTireTemp, STARTING_BRAKE_TEMP, type ThermalLoad } from './thermal'
 import { freshTires, tireGrip, wearTires, type TireCompound, type TireState } from './tires'
 import { sampleAt, type Track } from './track'
+import { wetnessAt, type Shower } from './weather'
 
 /** One completed lap. */
 export interface LapRecord {
@@ -19,6 +20,8 @@ export interface LapRecord {
 
 /** Everything that changes while the simulation runs. Never mutated in place. */
 export interface SimState {
+  /** Seconds since the race began. */
+  readonly raceTime: number
   /** Current lap, starting at 1. */
   readonly lap: number
   /** Seconds since the current lap began, including time in the pits. */
@@ -67,6 +70,8 @@ export interface SimConfig {
   readonly startingCompound: TireCompound
   /** kg */
   readonly startingFuel: number
+  /** The rain during the race, or null for a dry race. */
+  readonly shower: Shower | null
 }
 
 export interface Simulation {
@@ -86,6 +91,7 @@ export const FIXED_STEP = 1 / 240
 
 export function initialState(config: SimConfig): SimState {
   return {
+    raceTime: 0,
     lap: 1,
     lapTime: 0,
     lastLapTime: null,
@@ -114,7 +120,11 @@ export function createSimulation(config: SimConfig): Simulation {
     advance(seconds) {
       pending += seconds
       while (pending >= FIXED_STEP) {
-        state = step(state, config, cornerLimits, FIXED_STEP)
+        const { raceTime } = state
+        state = {
+          ...step(state, config, cornerLimits, FIXED_STEP),
+          raceTime: raceTime + FIXED_STEP,
+        }
         pending -= FIXED_STEP
       }
       return state
@@ -165,11 +175,11 @@ function step(
 
 function drive(
   state: SimState,
-  { track, car, pit }: SimConfig,
+  { track, car, pit, shower }: SimConfig,
   cornerLimits: readonly number[],
   dt: number,
 ): SimState {
-  const grip = tireGrip(state.tires)
+  const grip = tireGrip(state.tires, wetnessAt(shower, state.raceTime))
   const ahead = state.distance + state.speed * dt
   const limit = speedLimitAt(track, car, cornerLimits, grip, ahead)
   const speed = nextSpeed(state.speed, limit, state.fuel, car, dt)

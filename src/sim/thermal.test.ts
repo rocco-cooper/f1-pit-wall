@@ -26,6 +26,7 @@ const create = () =>
     pit: DEFAULT_PIT,
     startingCompound: 'medium',
     startingFuel: 100,
+    shower: null,
   })
 
 /** Every state from the start of one lap to the start of another. */

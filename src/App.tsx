@@ -4,14 +4,18 @@ import { PitControls } from './components/PitControls'
 import { PitStatus } from './components/PitStatus'
 import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackView } from './components/TrackView'
+import { WeatherStatus } from './components/WeatherStatus'
 import { useSimulation } from './hooks/useSimulation'
 import {
   DEFAULT_CAR,
   DEFAULT_PIT,
+  DEFAULT_SHOWER,
+  forecastAt,
   gapToGhost,
   ghostDistance,
   pointAt,
   testCircuit,
+  wetnessAt,
   type SimConfig,
 } from './sim'
 
@@ -21,6 +25,7 @@ const CONFIG: SimConfig = {
   pit: DEFAULT_PIT,
   startingCompound: 'medium',
   startingFuel: 100,
+  shower: DEFAULT_SHOWER,
 }
 
 export function App() {
@@ -35,8 +40,9 @@ export function App() {
     requestBox,
     cancelBox,
   } = useSimulation(CONFIG)
-  const { track } = CONFIG
-  const { fastestLap, distance, lapTime } = state
+  const { track, shower } = CONFIG
+  const { fastestLap, distance, lapTime, raceTime } = state
+  const wetness = wetnessAt(shower, raceTime)
   const ghost = fastestLap && pointAt(track, ghostDistance(fastestLap, track, lapTime))
   const gap = fastestLap && gapToGhost(fastestLap, track, distance, lapTime)
 
@@ -44,9 +50,12 @@ export function App() {
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-baseline justify-between gap-4 px-5 pt-4 sm:px-8 sm:pt-6">
         <h1 className="text-xl font-semibold">Pit wall</h1>
-        <p className="text-mist">
-          {track.name}, {(track.length / 1000).toFixed(1)} km
-        </p>
+        <div className="flex gap-6">
+          <WeatherStatus forecast={forecastAt(shower, raceTime)} />
+          <p className="text-mist max-sm:hidden">
+            {track.name}, {(track.length / 1000).toFixed(1)} km
+          </p>
+        </div>
       </header>
 
       <main className="grid flex-1 grid-rows-[1fr_auto_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-[1fr_auto]">
@@ -60,12 +69,13 @@ export function App() {
                 ghost={ghost}
                 boxing={state.boxRequest !== null}
                 inPits={state.pitTimeLeft > 0}
+                wetness={wetness}
               />
             </div>
           </div>
         </div>
         <div className="flex flex-col gap-6 bg-board px-5 py-6 sm:px-8 lg:col-span-2">
-          <TelemetryStrip state={state} gap={gap} />
+          <TelemetryStrip state={state} gap={gap} wetness={wetness} />
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
             <PitControls state={state} onBox={requestBox} onCancel={cancelBox} />
             <Controls

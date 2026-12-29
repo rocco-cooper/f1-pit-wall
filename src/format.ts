@@ -8,6 +8,12 @@ export function formatLapTime(seconds: number): string {
   return `${minutes}:${wholeSeconds}.${millis}`
 }
 
+/** Whole seconds as m:ss, rounded up so it only shows 0:00 at the end. */
+export function formatCountdown(seconds: number): string {
+  const whole = Math.ceil(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
 export function toKmh(metresPerSecond: number): number {
   return Math.round(metresPerSecond * 3.6)
 }

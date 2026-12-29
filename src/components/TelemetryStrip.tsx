@@ -10,9 +10,11 @@ interface TelemetryStripProps {
   state: SimState
   /** Seconds behind the fastest lap, or null before there is one. */
   gap: number | null
+  /** Track wetness from 0 to 1. */
+  wetness: number
 }
 
-export function TelemetryStrip({ state, gap }: TelemetryStripProps) {
+export function TelemetryStrip({ state, gap, wetness }: TelemetryStripProps) {
   const { lap, lapTime, lastLapTime, speed, fuel, tires, brakeTemp } = state
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
@@ -43,6 +45,9 @@ export function TelemetryStrip({ state, gap }: TelemetryStripProps) {
         </Reading>
         <Reading label="Tire wear" unit="%" width="min-w-[calc(3ch+1.5rem)]">
           {Math.round(tires.wear * 100)}
+        </Reading>
+        <Reading label="Track wetness" unit="%" width="min-w-[calc(3ch+1.5rem)]">
+          {Math.round(wetness * 100)}
         </Reading>
         <TempReading label="Tire temp" temp={tires.temperature} window={TIRE_WINDOW} />
         <TempReading label="Brake temp" temp={brakeTemp} window={BRAKE_WINDOW} />

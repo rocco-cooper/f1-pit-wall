@@ -9,7 +9,11 @@ const COMPOUND_CHOICES = COMPOUND_OPTIONS.map(({ id, name }) => ({
   label: (
     <>
       <TireRing compound={id} className="size-4 border-3" />
-      {name}
+      {/* Phones only have room for the initial. */}
+      <span aria-hidden="true" className="sm:hidden">
+        {name[0]}
+      </span>
+      <span className="max-sm:sr-only">{name}</span>
     </>
   ),
 }))

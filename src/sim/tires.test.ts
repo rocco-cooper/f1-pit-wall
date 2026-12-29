@@ -18,6 +18,7 @@ const create = (startingCompound: TireCompound = 'medium') =>
     pit: DEFAULT_PIT,
     startingCompound,
     startingFuel: 100,
+    shower: null,
   })
 
 /** Runs until the given lap begins. */
@@ -42,8 +43,8 @@ describe('tires', () => {
   })
 
   it('loses grip as it wears', () => {
-    expect(tireGrip({ compound: 'hard', wear: 0, temperature: 95 })).toBe(COMPOUNDS.hard.baseGrip)
-    expect(tireGrip({ compound: 'hard', wear: 1, temperature: 95 })).toBeCloseTo(
+    expect(tireGrip({ compound: 'hard', wear: 0, temperature: 95 }, 0)).toBe(COMPOUNDS.hard.baseGrip)
+    expect(tireGrip({ compound: 'hard', wear: 1, temperature: 95 }, 0)).toBeCloseTo(
       COMPOUNDS.hard.baseGrip * (1 - GRIP_LOSS_WHEN_WORN),
     )
   })

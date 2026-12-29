@@ -1,18 +1,21 @@
 import { BLANKET_TEMP, tempGrip } from './thermal'
 
-export type TireCompound = 'soft' | 'medium' | 'hard'
+export type TireCompound = 'soft' | 'medium' | 'hard' | 'inter'
 
 export interface CompoundSpec {
-  /** Grip when new, relative to the car's rated limits. */
+  /** Grip when new on a dry track, relative to the car's rated limits. */
   readonly baseGrip: number
+  /** The same on a fully wet track. */
+  readonly wetGrip: number
   /** Share of the tire's life used per kilometre. */
   readonly wearPerKm: number
 }
 
 export const COMPOUNDS: Readonly<Record<TireCompound, CompoundSpec>> = {
-  soft: { baseGrip: 1.08, wearPerKm: 0.02 },
-  medium: { baseGrip: 1, wearPerKm: 0.0125 },
-  hard: { baseGrip: 0.94, wearPerKm: 0.0075 },
+  soft: { baseGrip: 1.08, wetGrip: 0.47, wearPerKm: 0.02 },
+  medium: { baseGrip: 1, wetGrip: 0.45, wearPerKm: 0.0125 },
+  hard: { baseGrip: 0.94, wetGrip: 0.43, wearPerKm: 0.0075 },
+  inter: { baseGrip: 0.78, wetGrip: 0.8, wearPerKm: 0.01 },
 }
 
 /** Share of base grip lost once a tire is fully worn. */
@@ -36,7 +39,9 @@ export function wearTires(tires: TireState, metres: number): TireState {
   return { ...tires, wear: Math.min(1, tires.wear + added) }
 }
 
-/** Multiplier on the car's cornering and braking. */
-export function tireGrip({ compound, wear, temperature }: TireState): number {
-  return COMPOUNDS[compound].baseGrip * (1 - GRIP_LOSS_WHEN_WORN * wear) * tempGrip(temperature)
+/** Multiplier on the car's cornering and braking. `wetness` is 0 (dry) to 1 (fully wet). */
+export function tireGrip({ compound, wear, temperature }: TireState, wetness: number): number {
+  const { baseGrip, wetGrip } = COMPOUNDS[compound]
+  const newGrip = baseGrip + (wetGrip - baseGrip) * wetness
+  return newGrip * (1 - GRIP_LOSS_WHEN_WORN * wear) * tempGrip(temperature)
 }

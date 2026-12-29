@@ -15,9 +15,11 @@ interface TrackViewProps {
   /** A stop is queued for the end of this lap. */
   boxing: boolean
   inPits: boolean
+  /** Track wetness from 0 to 1. */
+  wetness: number
 }
 
-export function TrackView({ track, car, ghost, boxing, inPits }: TrackViewProps) {
+export function TrackView({ track, car, ghost, boxing, inPits, wetness }: TrackViewProps) {
   return (
     <svg
       viewBox={viewBoxFor(track)}
@@ -25,7 +27,7 @@ export function TrackView({ track, car, ghost, boxing, inPits }: TrackViewProps)
       role="img"
       aria-label={`Map of ${track.name} showing the car's position`}
     >
-      <Circuit track={track} boxing={boxing} />
+      <Circuit track={track} boxing={boxing} wetness={Math.round(wetness * 50) / 50} />
       {ghost && (
         <circle
           cx={ghost.x}
@@ -55,13 +57,23 @@ export function TrackView({ track, car, ghost, boxing, inPits }: TrackViewProps)
   )
 }
 
-/** The static part of the map. Memoised so only the car re-renders each frame. */
-const Circuit = memo(function Circuit({ track, boxing }: { track: Track; boxing: boolean }) {
+interface CircuitProps {
+  track: Track
+  boxing: boolean
+  /** Rounded by the caller, so a wetting track doesn't redraw every frame. */
+  wetness: number
+}
+
+/** Everything but the cars. Memoised so only they re-render each frame. */
+const Circuit = memo(function Circuit({ track, boxing, wetness }: CircuitProps) {
   const outline = `M${track.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`
   return (
     <g fill="none" strokeLinejoin="round">
       <path d={outline} strokeWidth={EDGE_WIDTH} className="stroke-edge" />
       <path d={outline} strokeWidth={ROAD_WIDTH} className="stroke-asphalt" />
+      {wetness > 0 && (
+        <path d={outline} strokeWidth={ROAD_WIDTH} strokeOpacity={wetness} className="stroke-water" />
+      )}
       <StartLine track={track} boxing={boxing} />
     </g>
   )

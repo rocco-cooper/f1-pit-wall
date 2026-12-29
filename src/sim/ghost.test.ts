@@ -18,6 +18,7 @@ const create = () =>
     pit: DEFAULT_PIT,
     startingCompound: 'medium',
     startingFuel: 100,
+    shower: null,
   })
 
 /** Runs until the given lap begins, returning every state before it. */

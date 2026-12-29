@@ -10,6 +10,7 @@ const create = () =>
     pit: DEFAULT_PIT,
     startingCompound: 'medium',
     startingFuel: 100,
+    shower: null,
   })
 
 function runToLap(sim: Simulation, lap: number) {

@@ -12,4 +12,5 @@ export {
 export { BRAKE_WINDOW, TIRE_WINDOW, type TempWindow } from './thermal'
 export { COMPOUNDS, type CompoundSpec, type TireCompound, type TireState } from './tires'
 export { buildTrack, pointAt, type Track, type TrackDefinition, type Vec2 } from './track'
+export { DEFAULT_SHOWER, forecastAt, wetnessAt, type Forecast, type Shower } from './weather'
 export { testCircuit } from './tracks/testCircuit'

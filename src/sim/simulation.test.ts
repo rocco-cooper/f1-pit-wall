@@ -17,6 +17,7 @@ const CONFIG: SimConfig = {
   pit: DEFAULT_PIT,
   startingCompound: 'medium',
   startingFuel: 100,
+  shower: null,
 }
 const create = () => createSimulation(CONFIG)
 
@@ -85,7 +86,7 @@ describe('simulation', () => {
     let slowestFlying = Infinity
     for (let i = 0; i < 180 / FIXED_STEP; i++) {
       const now = sim.advance(FIXED_STEP)
-      const limit = speedLimitAt(testCircuit, DEFAULT_CAR, limits, tireGrip(now.tires), now.distance)
+      const limit = speedLimitAt(testCircuit, DEFAULT_CAR, limits, tireGrip(now.tires, 0), now.distance)
       expect(now.speed).toBeLessThanOrEqual(limit + 0.1)
       expect((previous.speed - now.speed) / FIXED_STEP).toBeLessThan(DEFAULT_CAR.braking * 1.1)
       if (now.lap > 1) slowestFlying = Math.min(slowestFlying, now.speed)

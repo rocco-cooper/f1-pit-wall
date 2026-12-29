@@ -19,6 +19,7 @@ src/
     car.ts             Car limits, corner and braking speeds, acceleration, fuel
     tires.ts           Compounds, wear and grip
     thermal.ts         Tire and brake heating, cooling and working windows
+    weather.ts         Rain shower, track wetness and forecast
     ghost.ts           Lap recordings, ghost position and gap
     simulation.ts      State, fixed-step loop, lap timing and history, pit stops
     tracks/            Circuit layouts
@@ -66,9 +67,18 @@ result at any frame rate. The UI converts units for display.
   physics step. That keeps it small and lets the gap compare the two laps at the
   same place on track.
 
+## Weather
+
+- One shower is set in `SimConfig.shower` (`null` for a dry race). It comes at the
+  same race time every run, so you can compare strategies after a reset.
+- Wetness is worked out from race time alone, so it isn't stored in the state. The
+  track takes 90 s of rain to soak and 4 minutes to dry.
+- Each compound has a dry and a fully wet grip, blended by wetness. Intermediates
+  overtake dry tires at roughly 30% (hard) to 50% (soft) wetness.
+
 ## Where the next features go
 
-- **Weather:** add it to `SimConfig` if fixed, or `SimState` if it changes, and
-  multiply it into the grip in `drive()`.
+- **Changing or random weather:** replace the single `Shower` in `weather.ts`; the
+  rest of the engine only asks for the wetness at a time.
 - **Brake fade:** rescaling limits by grip assumes cornering and braking change
   together, so a brakes-only effect needs `computeCornerLimits` rerun.
