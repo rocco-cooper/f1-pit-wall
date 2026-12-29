@@ -1,4 +1,5 @@
 import { Controls } from './components/Controls'
+import { LapHistory } from './components/LapHistory'
 import { PitControls } from './components/PitControls'
 import { PitStatus } from './components/PitStatus'
 import { TelemetryStrip } from './components/TelemetryStrip'
@@ -15,7 +16,17 @@ const CONFIG: SimConfig = {
 }
 
 export function App() {
-  const { state, running, play, pause, reset, requestBox, cancelBox } = useSimulation(CONFIG)
+  const {
+    state,
+    running,
+    playbackSpeed,
+    setPlaybackSpeed,
+    play,
+    pause,
+    reset,
+    requestBox,
+    cancelBox,
+  } = useSimulation(CONFIG)
   const { track } = CONFIG
 
   return (
@@ -27,25 +38,40 @@ export function App() {
         </p>
       </header>
 
-      <main className="flex flex-1 flex-col">
-        <PitStatus state={state} />
-        <div className="relative min-h-60 flex-1">
-          <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
-            <TrackView
-              track={track}
-              car={pointAt(track, state.distance)}
-              boxing={state.boxRequest !== null}
-              inPits={state.pitTimeLeft > 0}
-            />
+      <main className="grid flex-1 grid-rows-[1fr_auto_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-[1fr_auto]">
+        <div className="flex min-w-0 flex-col">
+          <PitStatus state={state} />
+          <div className="relative min-h-60 flex-1">
+            <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
+              <TrackView
+                track={track}
+                car={pointAt(track, state.distance)}
+                boxing={state.boxRequest !== null}
+                inPits={state.pitTimeLeft > 0}
+              />
+            </div>
           </div>
         </div>
-        <div className="flex flex-col gap-6 bg-board px-5 py-6 sm:px-8">
+        <div className="flex flex-col gap-6 bg-board px-5 py-6 sm:px-8 lg:col-span-2">
           <TelemetryStrip state={state} />
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
             <PitControls state={state} onBox={requestBox} onCancel={cancelBox} />
-            <Controls running={running} onPlay={play} onPause={pause} onReset={reset} />
+            <Controls
+              running={running}
+              playbackSpeed={playbackSpeed}
+              onPlaybackSpeedChange={setPlaybackSpeed}
+              onPlay={play}
+              onPause={pause}
+              onReset={reset}
+            />
           </div>
         </div>
+        {/* Beside the map on wide screens, where it scrolls instead of stretching the page. */}
+        <section aria-label="Lap history" className="relative lg:col-start-2 lg:row-start-1">
+          <div className="px-5 py-4 sm:px-8 lg:absolute lg:inset-0 lg:overflow-y-auto">
+            <LapHistory laps={state.laps} />
+          </div>
+        </section>
       </main>
     </div>
   )

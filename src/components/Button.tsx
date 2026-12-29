@@ -19,7 +19,7 @@ export function Button({ variant, onClick, disabled, className = '', children }:
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`h-12 rounded-sm px-6 text-lg font-semibold enabled:cursor-pointer disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
+      className={`h-12 rounded-sm px-4 text-lg sm:px-6 font-semibold enabled:cursor-pointer disabled:opacity-50 ${VARIANTS[variant]} ${className}`}
     >
       {children}
     </button>

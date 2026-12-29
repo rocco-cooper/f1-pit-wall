@@ -2,6 +2,17 @@ import { useState } from 'react'
 import type { SimState, TireCompound } from '../sim'
 import { Button } from './Button'
 import { COMPOUND_OPTIONS, TireRing } from './compounds'
+import { SegmentedControl } from './SegmentedControl'
+
+const COMPOUND_CHOICES = COMPOUND_OPTIONS.map(({ id, name }) => ({
+  value: id,
+  label: (
+    <>
+      <TireRing compound={id} className="size-4 border-3" />
+      {name}
+    </>
+  ),
+}))
 
 interface PitControlsProps {
   state: SimState
@@ -21,26 +32,13 @@ export function PitControls({ state, onBox, onCancel }: PitControlsProps) {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <fieldset className="flex h-12 rounded-sm border border-edge">
-        <legend className="sr-only">Tires for the next stop</legend>
-        {COMPOUND_OPTIONS.map(({ id, name }) => (
-          <label
-            key={id}
-            className="flex cursor-pointer items-center gap-2 px-3 text-lg text-mist has-checked:bg-asphalt has-checked:text-chalk has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-chalk sm:px-4"
-          >
-            <input
-              type="radio"
-              name="next-compound"
-              value={id}
-              checked={selected === id}
-              onChange={() => select(id)}
-              className="sr-only"
-            />
-            <TireRing compound={id} className="size-4 border-3" />
-            {name}
-          </label>
-        ))}
-      </fieldset>
+      <SegmentedControl
+        legend="Tires for the next stop"
+        name="next-compound"
+        options={COMPOUND_CHOICES}
+        value={selected}
+        onChange={select}
+      />
       <Button
         variant={boxing ? 'secondary' : 'primary'}
         onClick={boxing ? onCancel : () => onBox(selected)}

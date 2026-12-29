@@ -19,11 +19,11 @@ src/
     car.ts             Car limits, corner and braking speeds, acceleration, fuel
     tires.ts           Compounds, wear and grip
     thermal.ts         Tire and brake heating, cooling and working windows
-    simulation.ts      State, fixed-step loop, lap timing, pit stops
+    simulation.ts      State, fixed-step loop, lap timing and history, pit stops
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
-  hooks/useSimulation  Connects the engine to animation frames
-  components/          Track map, telemetry strip, pit and playback controls
+  hooks/useSimulation  Connects the engine to animation frames, sets playback speed
+  components/          Track map, telemetry strip, lap history, pit and playback controls
 ```
 
 The engine uses SI units and a fixed time step, so the same inputs give the same
@@ -48,6 +48,14 @@ result at any frame rate. The UI converts units for display.
 - Brake temperature is only shown; it doesn't affect braking.
 - Fuel burns with distance and its weight slows acceleration. It isn't refilled in
   the pits, and an empty tank doesn't stop the car.
+
+## Playback speed and lap history
+
+- 1×, 5× and 20× change how much simulated time passes per frame. The physics step
+  stays the same, so the race is identical at every speed.
+- `SimState.laps` holds one record per completed lap, with the compound and wear it
+  finished on. A stop is marked on the lap whose time includes it, which is the one
+  after the car was called in.
 
 ## Where the next features go
 

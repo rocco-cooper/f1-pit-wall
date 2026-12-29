@@ -16,6 +16,7 @@
   --color-cold: #6bbcf7;
   --color-optimal: #63d391;
   --color-hot: #ff6f62;
+  --color-fastest: #d09bff;
 }
 
 @layer base {

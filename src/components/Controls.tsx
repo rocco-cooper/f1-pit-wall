@@ -1,16 +1,36 @@
+import { PLAYBACK_SPEEDS, type PlaybackSpeed } from '../hooks/useSimulation'
 import { Button } from './Button'
+import { SegmentedControl } from './SegmentedControl'
+
+const SPEED_CHOICES = PLAYBACK_SPEEDS.map((value) => ({ value, label: `${value}×` }))
 
 interface ControlsProps {
   running: boolean
+  playbackSpeed: PlaybackSpeed
+  onPlaybackSpeedChange: (speed: PlaybackSpeed) => void
   onPlay: () => void
   onPause: () => void
   onReset: () => void
 }
 
-export function Controls({ running, onPlay, onPause, onReset }: ControlsProps) {
+export function Controls({
+  running,
+  playbackSpeed,
+  onPlaybackSpeedChange,
+  onPlay,
+  onPause,
+  onReset,
+}: ControlsProps) {
   return (
-    <div className="flex gap-3">
-      <Button variant="primary" onClick={running ? onPause : onPlay} className="min-w-28">
+    <div className="flex flex-wrap gap-2 sm:gap-3">
+      <SegmentedControl
+        legend="Playback speed"
+        name="playback-speed"
+        options={SPEED_CHOICES}
+        value={playbackSpeed}
+        onChange={onPlaybackSpeedChange}
+      />
+      <Button variant="primary" onClick={running ? onPause : onPlay} className="min-w-20 sm:min-w-28">
         {running ? 'Pause' : 'Play'}
       </Button>
       <Button variant="secondary" onClick={onReset}>

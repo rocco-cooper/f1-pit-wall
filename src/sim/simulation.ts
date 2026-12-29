@@ -3,6 +3,19 @@ import { nextBrakeTemp, nextTireTemp, STARTING_BRAKE_TEMP, type ThermalLoad } fr
 import { freshTires, tireGrip, wearTires, type TireCompound, type TireState } from './tires'
 import { sampleAt, type Track } from './track'
 
+/** One completed lap. */
+export interface LapRecord {
+  readonly lap: number
+  /** Seconds */
+  readonly time: number
+  /** Compound the lap was finished on. */
+  readonly compound: TireCompound
+  /** Tire wear at the end of the lap, before any tire change. */
+  readonly wear: number
+  /** Whether `time` includes a pit stop. */
+  readonly includesStop: boolean
+}
+
 /** Everything that changes while the simulation runs. Never mutated in place. */
 export interface SimState {
   /** Current lap, starting at 1. */
@@ -11,6 +24,8 @@ export interface SimState {
   readonly lapTime: number
   /** Seconds taken by the last completed lap, or null during lap 1. */
   readonly lastLapTime: number | null
+  /** Completed laps, oldest first. */
+  readonly laps: readonly LapRecord[]
   /** Metres past the start line, in [0, track length). */
   readonly distance: number
   /** m/s */
@@ -24,6 +39,8 @@ export interface SimState {
   readonly boxRequest: TireCompound | null
   /** Seconds left in the pit lane, or 0 when on track. */
   readonly pitTimeLeft: number
+  /** Whether the current lap includes a pit stop. */
+  readonly stoppedThisLap: boolean
 }
 
 export interface PitSpec {
@@ -67,6 +84,7 @@ export function initialState(config: SimConfig): SimState {
     lap: 1,
     lapTime: 0,
     lastLapTime: null,
+    laps: [],
     distance: 0,
     speed: 0,
     tires: freshTires(config.startingCompound),
@@ -74,6 +92,7 @@ export function initialState(config: SimConfig): SimState {
     fuel: config.startingFuel,
     boxRequest: null,
     pitTimeLeft: 0,
+    stoppedThisLap: false,
   }
 }
 
@@ -173,11 +192,20 @@ function drive(
   // Split the step at the line, so lap times are finer than one step.
   const beforeLine = ((track.length - state.distance) / travelled) * dt
   const afterLine = dt - beforeLine
+  const completed: LapRecord = {
+    lap: state.lap,
+    time: state.lapTime + beforeLine,
+    compound: moved.tires.compound,
+    wear: moved.tires.wear,
+    includesStop: state.stoppedThisLap,
+  }
   const newLap: SimState = {
     ...moved,
     lap: state.lap + 1,
     lapTime: afterLine,
-    lastLapTime: state.lapTime + beforeLine,
+    lastLapTime: completed.time,
+    laps: [...state.laps, completed],
+    stoppedThisLap: false,
     distance: distance - track.length,
   }
   if (state.boxRequest === null) return newLap
@@ -191,5 +219,6 @@ function drive(
     tires: freshTires(state.boxRequest),
     boxRequest: null,
     pitTimeLeft: pit.laneTime - afterLine,
+    stoppedThisLap: true,
   }
 }

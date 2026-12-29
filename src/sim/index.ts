@@ -2,6 +2,7 @@ export { DEFAULT_CAR, type CarSpec } from './car'
 export {
   createSimulation,
   DEFAULT_PIT,
+  type LapRecord,
   type PitSpec,
   type SimConfig,
   type SimState,
