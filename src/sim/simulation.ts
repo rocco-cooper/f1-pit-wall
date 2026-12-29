@@ -1,4 +1,5 @@
 import { burnFuel, computeCornerLimits, nextSpeed, speedLimitAt, type CarSpec } from './car'
+import { extendTrace, NEW_TRACE, type GhostLap, type LapTrace } from './ghost'
 import { nextBrakeTemp, nextTireTemp, STARTING_BRAKE_TEMP, type ThermalLoad } from './thermal'
 import { freshTires, tireGrip, wearTires, type TireCompound, type TireState } from './tires'
 import { sampleAt, type Track } from './track'
@@ -26,6 +27,10 @@ export interface SimState {
   readonly lastLapTime: number | null
   /** Completed laps, oldest first. */
   readonly laps: readonly LapRecord[]
+  /** Recording of the current lap so far. */
+  readonly trace: LapTrace
+  /** Recording of the fastest completed lap, or null during lap 1. */
+  readonly fastestLap: GhostLap | null
   /** Metres past the start line, in [0, track length). */
   readonly distance: number
   /** m/s */
@@ -85,6 +90,8 @@ export function initialState(config: SimConfig): SimState {
     lapTime: 0,
     lastLapTime: null,
     laps: [],
+    trace: NEW_TRACE,
+    fastestLap: null,
     distance: 0,
     speed: 0,
     tires: freshTires(config.startingCompound),
@@ -175,11 +182,14 @@ function drive(
     corneringWork: speed ** 2 * curvature * travelled,
     speed,
   }
+  const lapTime = state.lapTime + dt
+  const trace = extendTrace(state.trace, track, state, { distance, lapTime })
   const moved: SimState = {
     ...state,
     speed,
     distance,
-    lapTime: state.lapTime + dt,
+    lapTime,
+    trace,
     tires: {
       ...wearTires(state.tires, travelled),
       temperature: nextTireTemp(state.tires.temperature, load, dt),
@@ -199,12 +209,15 @@ function drive(
     wear: moved.tires.wear,
     includesStop: state.stoppedThisLap,
   }
+  const isFastest = state.fastestLap === null || completed.time < state.fastestLap.time
   const newLap: SimState = {
     ...moved,
     lap: state.lap + 1,
     lapTime: afterLine,
     lastLapTime: completed.time,
     laps: [...state.laps, completed],
+    trace: NEW_TRACE,
+    fastestLap: isFastest ? { lap: state.lap, time: completed.time, trace } : state.fastestLap,
     stoppedThisLap: false,
     distance: distance - track.length,
   }

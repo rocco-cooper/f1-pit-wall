@@ -1,12 +1,18 @@
 import type { ReactNode } from 'react'
-import { formatLapTime, toKmh } from '../format'
+import { formatGap, formatLapTime, toKmh } from '../format'
 import { BRAKE_WINDOW, TIRE_WINDOW, type SimState, type TempWindow } from '../sim'
 import { COMPOUND_NAMES, TireRing } from './compounds'
 import { describeTemp } from './temperature'
 
-const ROW = 'flex flex-wrap gap-x-6 gap-y-3 sm:gap-x-10'
+const ROW = 'flex flex-wrap gap-x-4 gap-y-3 sm:gap-x-6 xl:gap-x-10'
 
-export function TelemetryStrip({ state }: { state: SimState }) {
+interface TelemetryStripProps {
+  state: SimState
+  /** Seconds behind the fastest lap, or null before there is one. */
+  gap: number | null
+}
+
+export function TelemetryStrip({ state, gap }: TelemetryStripProps) {
   const { lap, lapTime, lastLapTime, speed, fuel, tires, brakeTemp } = state
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
@@ -26,6 +32,7 @@ export function TelemetryStrip({ state }: { state: SimState }) {
         <Reading label="Fuel" unit="kg" width="min-w-[calc(5ch+1.75rem)]">
           {fuel.toFixed(1)}
         </Reading>
+        <GapReading gap={gap} />
       </dl>
       <dl className={ROW}>
         <Reading label="Tires" width="min-w-[8ch]">
@@ -41,6 +48,16 @@ export function TelemetryStrip({ state }: { state: SimState }) {
         <TempReading label="Brake temp" temp={brakeTemp} window={BRAKE_WINDOW} />
       </dl>
     </div>
+  )
+}
+
+function GapReading({ gap }: { gap: number | null }) {
+  const text = gap === null ? '-' : formatGap(gap)
+  const color = text.startsWith('+') ? 'text-hot' : text.startsWith('−') ? 'text-optimal' : undefined
+  return (
+    <Reading label="Gap to fastest" unit="s" color={color} width="min-w-[calc(6ch+1rem)]">
+      {text}
+    </Reading>
   )
 }
 

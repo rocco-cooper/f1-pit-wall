@@ -1,4 +1,5 @@
 export { DEFAULT_CAR, type CarSpec } from './car'
+export { gapToGhost, ghostDistance, type GhostLap } from './ghost'
 export {
   createSimulation,
   DEFAULT_PIT,

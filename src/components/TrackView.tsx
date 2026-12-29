@@ -10,12 +10,14 @@ const MARGIN = 45
 interface TrackViewProps {
   track: Track
   car: Vec2
+  /** The fastest lap being replayed, or null before there is one. */
+  ghost: Vec2 | null
   /** A stop is queued for the end of this lap. */
   boxing: boolean
   inPits: boolean
 }
 
-export function TrackView({ track, car, boxing, inPits }: TrackViewProps) {
+export function TrackView({ track, car, ghost, boxing, inPits }: TrackViewProps) {
   return (
     <svg
       viewBox={viewBoxFor(track)}
@@ -24,6 +26,15 @@ export function TrackView({ track, car, boxing, inPits }: TrackViewProps) {
       aria-label={`Map of ${track.name} showing the car's position`}
     >
       <Circuit track={track} boxing={boxing} />
+      {ghost && (
+        <circle
+          cx={ghost.x}
+          cy={ghost.y}
+          r={CAR_RADIUS}
+          strokeWidth={10}
+          className="fill-dusk stroke-fastest"
+        />
+      )}
       {boxing && (
         <circle
           cx={car.x}

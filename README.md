@@ -19,6 +19,7 @@ src/
     car.ts             Car limits, corner and braking speeds, acceleration, fuel
     tires.ts           Compounds, wear and grip
     thermal.ts         Tire and brake heating, cooling and working windows
+    ghost.ts           Lap recordings, ghost position and gap
     simulation.ts      State, fixed-step loop, lap timing and history, pit stops
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
@@ -57,11 +58,17 @@ result at any frame rate. The UI converts units for display.
   finished on. A stop is marked on the lap whose time includes it, which is the one
   after the car was called in.
 
+## Ghost lap
+
+- The fastest lap of the run replays on the map as a hollow purple dot, starting
+  each lap with the car. If it finishes first, it waits on the start line.
+- A recording holds the lap time at each track point (every 5 m), not at every
+  physics step. That keeps it small and lets the gap compare the two laps at the
+  same place on track.
+
 ## Where the next features go
 
 - **Weather:** add it to `SimConfig` if fixed, or `SimState` if it changes, and
   multiply it into the grip in `drive()`.
 - **Brake fade:** rescaling limits by grip assumes cornering and braking change
   together, so a brakes-only effect needs `computeCornerLimits` rerun.
-- **Ghost laps:** states are never mutated, so record `lapTime` and `distance`
-  each step and draw the ghost with `pointAt`.

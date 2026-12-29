@@ -11,3 +11,10 @@ export function formatLapTime(seconds: number): string {
 export function toKmh(metresPerSecond: number): number {
   return Math.round(metresPerSecond * 3.6)
 }
+
+/** Seconds with a sign: + is behind, − is ahead, and none when level. */
+export function formatGap(seconds: number): string {
+  const size = Math.abs(seconds).toFixed(2)
+  if (size === '0.00') return size
+  return `${seconds > 0 ? '+' : '−'}${size}`
+}

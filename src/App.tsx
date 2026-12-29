@@ -5,7 +5,15 @@ import { PitStatus } from './components/PitStatus'
 import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackView } from './components/TrackView'
 import { useSimulation } from './hooks/useSimulation'
-import { DEFAULT_CAR, DEFAULT_PIT, pointAt, testCircuit, type SimConfig } from './sim'
+import {
+  DEFAULT_CAR,
+  DEFAULT_PIT,
+  gapToGhost,
+  ghostDistance,
+  pointAt,
+  testCircuit,
+  type SimConfig,
+} from './sim'
 
 const CONFIG: SimConfig = {
   track: testCircuit,
@@ -28,6 +36,9 @@ export function App() {
     cancelBox,
   } = useSimulation(CONFIG)
   const { track } = CONFIG
+  const { fastestLap, distance, lapTime } = state
+  const ghost = fastestLap && pointAt(track, ghostDistance(fastestLap, track, lapTime))
+  const gap = fastestLap && gapToGhost(fastestLap, track, distance, lapTime)
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -45,7 +56,8 @@ export function App() {
             <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
               <TrackView
                 track={track}
-                car={pointAt(track, state.distance)}
+                car={pointAt(track, distance)}
+                ghost={ghost}
                 boxing={state.boxRequest !== null}
                 inPits={state.pitTimeLeft > 0}
               />
@@ -53,7 +65,7 @@ export function App() {
           </div>
         </div>
         <div className="flex flex-col gap-6 bg-board px-5 py-6 sm:px-8 lg:col-span-2">
-          <TelemetryStrip state={state} />
+          <TelemetryStrip state={state} gap={gap} />
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
             <PitControls state={state} onBox={requestBox} onCancel={cancelBox} />
             <Controls
@@ -69,7 +81,7 @@ export function App() {
         {/* Beside the map on wide screens, where it scrolls instead of stretching the page. */}
         <section aria-label="Lap history" className="relative lg:col-start-2 lg:row-start-1">
           <div className="px-5 py-4 sm:px-8 lg:absolute lg:inset-0 lg:overflow-y-auto">
-            <LapHistory laps={state.laps} />
+            <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />
           </div>
         </section>
       </main>

@@ -3,13 +3,18 @@ import { formatLapTime } from '../format'
 import type { LapRecord } from '../sim'
 import { COMPOUND_NAMES, TireRing } from './compounds'
 
+interface LapHistoryProps {
+  laps: readonly LapRecord[]
+  /** Number of the fastest lap, or null before there is one. */
+  fastestLap: number | null
+}
+
 /** Completed laps, newest first. Memoised because `laps` only changes once a lap. */
-export const LapHistory = memo(function LapHistory({ laps }: { laps: readonly LapRecord[] }) {
+export const LapHistory = memo(function LapHistory({ laps, fastestLap }: LapHistoryProps) {
   if (laps.length === 0) {
     return <p className="text-mist">Lap times appear here after the first lap.</p>
   }
 
-  const fastest = laps.reduce((best, lap) => (lap.time < best.time ? lap : best))
   return (
     <table className="w-full text-left tabular-nums">
       <caption className="sr-only">Completed laps, newest first</caption>
@@ -26,10 +31,10 @@ export const LapHistory = memo(function LapHistory({ laps }: { laps: readonly La
           <tr key={lap.lap}>
             <td className="py-0.5">{lap.lap}</td>
             <td className="py-0.5">
-              <span className={lap === fastest ? 'font-semibold text-fastest' : ''}>
+              <span className={lap.lap === fastestLap ? 'font-semibold text-fastest' : ''}>
                 {formatLapTime(lap.time)}
               </span>
-              {lap === fastest && <span className="ml-2 text-sm text-fastest">Fastest</span>}
+              {lap.lap === fastestLap && <span className="ml-2 text-sm text-fastest">Fastest</span>}
               {lap.includesStop && <span className="ml-2 text-sm text-marker">Pit stop</span>}
             </td>
             <td className="py-0.5">
