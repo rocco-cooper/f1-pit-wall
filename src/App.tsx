@@ -5,6 +5,7 @@ import { PitStatus } from './components/PitStatus'
 import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
+import { formatLapTime } from './format'
 import { useSimulation } from './hooks/useSimulation'
 import {
   DEFAULT_CAR,
@@ -25,6 +26,7 @@ const CONFIG: SimConfig = {
   pit: DEFAULT_PIT,
   startingCompound: 'medium',
   startingFuel: 100,
+  raceLaps: 20,
   shower: DEFAULT_SHOWER,
 }
 
@@ -32,6 +34,7 @@ export function App() {
   const {
     state,
     running,
+    bestTotal,
     playbackSpeed,
     setPlaybackSpeed,
     play,
@@ -40,11 +43,13 @@ export function App() {
     requestBox,
     cancelBox,
   } = useSimulation(CONFIG)
-  const { track, shower } = CONFIG
+  const { track, shower, raceLaps } = CONFIG
   const { fastestLap, distance, lapTime, raceTime } = state
   const wetness = wetnessAt(shower, raceTime)
   const ghost = fastestLap && pointAt(track, ghostDistance(fastestLap, track, lapTime))
-  const gap = fastestLap && gapToGhost(fastestLap, track, distance, lapTime)
+  // The car is back on the line once finished, so there is no gap left to measure.
+  const gap =
+    fastestLap && !state.finished ? gapToGhost(fastestLap, track, distance, lapTime) : null
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -75,11 +80,17 @@ export function App() {
           </div>
         </div>
         <div className="flex flex-col gap-6 bg-board px-5 py-6 sm:px-8 lg:col-span-2">
-          <TelemetryStrip state={state} gap={gap} wetness={wetness} />
+          <TelemetryStrip state={state} raceLaps={raceLaps} gap={gap} wetness={wetness} />
           <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
-            <PitControls state={state} onBox={requestBox} onCancel={cancelBox} />
+            <PitControls
+              state={state}
+              finalLap={state.lap === raceLaps}
+              onBox={requestBox}
+              onCancel={cancelBox}
+            />
             <Controls
               running={running}
+              finished={state.finished}
               playbackSpeed={playbackSpeed}
               onPlaybackSpeedChange={setPlaybackSpeed}
               onPlay={play}
@@ -91,6 +102,12 @@ export function App() {
         {/* Beside the map on wide screens, where it scrolls instead of stretching the page. */}
         <section aria-label="Lap history" className="relative lg:col-start-2 lg:row-start-1">
           <div className="px-5 py-4 sm:px-8 lg:absolute lg:inset-0 lg:overflow-y-auto">
+            {bestTotal !== null && (
+              <p className="mb-3 tabular-nums">
+                Best race{' '}
+                <span className="font-semibold text-fastest">{formatLapTime(bestTotal)}</span>
+              </p>
+            )}
             <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />
           </div>
         </section>

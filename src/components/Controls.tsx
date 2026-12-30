@@ -6,6 +6,7 @@ const SPEED_CHOICES = PLAYBACK_SPEEDS.map((value) => ({ value, label: `${value}Ã
 
 interface ControlsProps {
   running: boolean
+  finished: boolean
   playbackSpeed: PlaybackSpeed
   onPlaybackSpeedChange: (speed: PlaybackSpeed) => void
   onPlay: () => void
@@ -15,6 +16,7 @@ interface ControlsProps {
 
 export function Controls({
   running,
+  finished,
   playbackSpeed,
   onPlaybackSpeedChange,
   onPlay,
@@ -30,7 +32,12 @@ export function Controls({
         value={playbackSpeed}
         onChange={onPlaybackSpeedChange}
       />
-      <Button variant="primary" onClick={running ? onPause : onPlay} className="min-w-20 sm:min-w-28">
+      <Button
+        variant="primary"
+        onClick={running ? onPause : onPlay}
+        disabled={finished}
+        className="min-w-20 sm:min-w-28"
+      >
         {running ? 'Pause' : 'Play'}
       </Button>
       <Button variant="secondary" onClick={onReset}>

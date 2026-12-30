@@ -20,11 +20,13 @@ const COMPOUND_CHOICES = COMPOUND_OPTIONS.map(({ id, name }) => ({
 
 interface PitControlsProps {
   state: SimState
+  /** A stop on the final lap would never happen, so it can't be requested. */
+  finalLap: boolean
   onBox: (compound: TireCompound) => void
   onCancel: () => void
 }
 
-export function PitControls({ state, onBox, onCancel }: PitControlsProps) {
+export function PitControls({ state, finalLap, onBox, onCancel }: PitControlsProps) {
   const [selected, setSelected] = useState<TireCompound>('hard')
   const boxing = state.boxRequest !== null
   const inPits = state.pitTimeLeft > 0
@@ -46,10 +48,10 @@ export function PitControls({ state, onBox, onCancel }: PitControlsProps) {
       <Button
         variant={boxing ? 'secondary' : 'primary'}
         onClick={boxing ? onCancel : () => onBox(selected)}
-        disabled={inPits}
+        disabled={inPits || finalLap}
         className="min-w-38"
       >
-        {boxing ? 'Cancel stop' : 'Box this lap'}
+        {boxing ? 'Cancel stop' : finalLap ? 'Final lap' : 'Box this lap'}
       </Button>
     </div>
   )

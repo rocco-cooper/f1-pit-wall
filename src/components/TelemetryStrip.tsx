@@ -4,22 +4,23 @@ import { BRAKE_WINDOW, TIRE_WINDOW, type SimState, type TempWindow } from '../si
 import { COMPOUND_NAMES, TireRing } from './compounds'
 import { describeTemp } from './temperature'
 
-const ROW = 'flex flex-wrap gap-x-4 gap-y-3 sm:gap-x-6 xl:gap-x-10'
+const ROW = 'flex flex-wrap gap-x-3 gap-y-3 sm:gap-x-4 xl:gap-x-10'
 
 interface TelemetryStripProps {
   state: SimState
+  raceLaps: number
   /** Seconds behind the fastest lap, or null before there is one. */
   gap: number | null
   /** Track wetness from 0 to 1. */
   wetness: number
 }
 
-export function TelemetryStrip({ state, gap, wetness }: TelemetryStripProps) {
+export function TelemetryStrip({ state, raceLaps, gap, wetness }: TelemetryStripProps) {
   const { lap, lapTime, lastLapTime, speed, fuel, tires, brakeTemp } = state
   return (
     <div className="flex flex-col gap-3 sm:gap-4">
       <dl className={ROW}>
-        <Reading label="Lap" width="min-w-[2ch]">
+        <Reading label="Lap" unit={`/ ${raceLaps}`} width="min-w-[calc(2ch+2.5rem)]">
           {lap}
         </Reading>
         <Reading label="Time" width="min-w-[8ch]">

@@ -49,6 +49,8 @@ export interface SimState {
   readonly pitTimeLeft: number
   /** Whether the current lap includes a pit stop. */
   readonly stoppedThisLap: boolean
+  /** Whether the last lap is completed. Nothing changes after that until a reset. */
+  readonly finished: boolean
 }
 
 export interface PitSpec {
@@ -70,6 +72,8 @@ export interface SimConfig {
   readonly startingCompound: TireCompound
   /** kg */
   readonly startingFuel: number
+  /** Race length in laps, a whole number. */
+  readonly raceLaps: number
   /** The rain during the race, or null for a dry race. */
   readonly shower: Shower | null
 }
@@ -77,9 +81,9 @@ export interface SimConfig {
 export interface Simulation {
   readonly config: SimConfig
   getState(): SimState
-  /** Moves simulated time forward by `seconds` and returns the new state. */
+  /** Moves simulated time forward by `seconds`, up to the finish, and returns the new state. */
   advance(seconds: number): SimState
-  /** Pits at the end of this lap. Call again to change the compound. */
+  /** Pits at the end of this lap. Call again to change the compound. Ignored on the final lap. */
   requestBox(compound: TireCompound): SimState
   cancelBox(): SimState
   /** Puts the car back on the start line, at rest, on lap 1 with new tires and full fuel. */
@@ -106,10 +110,14 @@ export function initialState(config: SimConfig): SimState {
     boxRequest: null,
     pitTimeLeft: 0,
     stoppedThisLap: false,
+    finished: false,
   }
 }
 
 export function createSimulation(config: SimConfig): Simulation {
+  if (!Number.isInteger(config.raceLaps) || config.raceLaps < 1) {
+    throw new Error('A race needs a whole number of laps, at least 1')
+  }
   const cornerLimits = computeCornerLimits(config.track, config.car)
   let state = initialState(config)
   let pending = 0
@@ -119,7 +127,7 @@ export function createSimulation(config: SimConfig): Simulation {
     getState: () => state,
     advance(seconds) {
       pending += seconds
-      while (pending >= FIXED_STEP) {
+      while (pending >= FIXED_STEP && !state.finished) {
         const { raceTime } = state
         state = {
           ...step(state, config, cornerLimits, FIXED_STEP),
@@ -130,6 +138,7 @@ export function createSimulation(config: SimConfig): Simulation {
       return state
     },
     requestBox(compound) {
+      if (state.lap === config.raceLaps) return state
       state = { ...state, boxRequest: compound }
       return state
     },
@@ -175,7 +184,7 @@ function step(
 
 function drive(
   state: SimState,
-  { track, car, pit, shower }: SimConfig,
+  { track, car, pit, shower, raceLaps }: SimConfig,
   cornerLimits: readonly number[],
   dt: number,
 ): SimState {
@@ -230,6 +239,17 @@ function drive(
     fastestLap: isFastest ? { lap: state.lap, time: completed.time, trace } : state.fastestLap,
     stoppedThisLap: false,
     distance: distance - track.length,
+  }
+  if (state.lap === raceLaps) {
+    // The car stops on the line, and the clock keeps the final lap's time.
+    return {
+      ...newLap,
+      lap: state.lap,
+      lapTime: completed.time,
+      distance: 0,
+      speed: 0,
+      finished: true,
+    }
   }
   if (state.boxRequest === null) return newLap
 

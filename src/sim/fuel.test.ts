@@ -10,6 +10,7 @@ const create = (startingFuel = 100) =>
     pit: DEFAULT_PIT,
     startingCompound: 'medium',
     startingFuel,
+    raceLaps: 100,
     shower: null,
   })
 

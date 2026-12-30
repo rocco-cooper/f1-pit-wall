@@ -1,7 +1,8 @@
 # F1 pit wall
 
 A 2D Formula 1 pit wall and strategy simulator. One car laps one circuit, burning
-fuel and wearing out its tires, and you decide when to pit and what to fit.
+fuel and wearing out its tires, and you decide when to pit and what to fit. The
+race is 20 laps; the aim is the lowest total time.
 
 ```sh
 npm install
@@ -21,6 +22,7 @@ src/
     thermal.ts         Tire and brake heating, cooling and working windows
     weather.ts         Rain shower, track wetness and forecast
     ghost.ts           Lap recordings, ghost position and gap
+    result.ts          Total time and stints of a race
     simulation.ts      State, fixed-step loop, lap timing and history, pit stops
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
@@ -58,6 +60,15 @@ result at any frame rate. The UI converts units for display.
 - `SimState.laps` holds one record per completed lap, with the compound and wear it
   finished on. A stop is marked on the lap whose time includes it, which is the one
   after the car was called in.
+
+## Race distance and finish
+
+- `SimConfig.raceLaps` sets the length. At the end of the last lap the car stops on
+  the line, `SimState.finished` turns true and nothing changes until a reset.
+- The result is the sum of the lap times, so it's exact at every playback speed.
+- A stop can't be requested on the final lap, because it would never happen.
+- The best total survives a reset but not a page reload. It's kept in
+  `useSimulation`, because the engine only knows about one race.
 
 ## Ghost lap
 

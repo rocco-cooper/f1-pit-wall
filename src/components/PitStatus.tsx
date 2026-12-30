@@ -1,7 +1,8 @@
 import type { SimState } from '../sim'
 import { COMPOUND_NAMES, TireRing } from './compounds'
+import { RaceResult } from './RaceResult'
 
-/** Shows a queued stop, then the time left in the pit lane. Keeps its height when empty. */
+/** Shows a queued stop, the time left in the pit lane, or the race result. Keeps its height when empty. */
 export function PitStatus({ state }: { state: SimState }) {
   const { boxRequest, pitTimeLeft, tires, lap } = state
   const inPits = pitTimeLeft > 0
@@ -9,7 +10,8 @@ export function PitStatus({ state }: { state: SimState }) {
 
   return (
     <div className="flex h-9 items-stretch px-5 pt-1 text-lg leading-none sm:px-8">
-      <p role="status" className="flex items-stretch">
+      <p role="status" className="flex min-w-0 items-stretch">
+        {state.finished && <RaceResult laps={state.laps} />}
         {compound && (
           <>
             <strong

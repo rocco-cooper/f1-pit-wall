@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { createSimulation, type SimConfig, type TireCompound } from '../sim'
+import { createSimulation, totalTime, type SimConfig, type TireCompound } from '../sim'
 
 /** Longest gap to simulate in one frame, so a backgrounded tab doesn't jump ahead. */
 const MAX_FRAME_SECONDS = 0.1
@@ -12,6 +12,8 @@ export function useSimulation(config: SimConfig) {
   const [sim] = useState(() => createSimulation(config))
   const [state, setState] = useState(sim.getState)
   const [running, setRunning] = useState(false)
+  /** Lowest total time of any finished race, in seconds. Kept through resets. */
+  const [bestTotal, setBestTotal] = useState<number | null>(null)
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1)
 
   useEffect(() => {
@@ -20,7 +22,14 @@ export function useSimulation(config: SimConfig) {
     let frame = requestAnimationFrame(function tick(now) {
       if (previous !== null) {
         const elapsed = Math.min((now - previous) / 1000, MAX_FRAME_SECONDS)
-        setState(sim.advance(elapsed * playbackSpeed))
+        const next = sim.advance(elapsed * playbackSpeed)
+        setState(next)
+        if (next.finished) {
+          const total = totalTime(next.laps)
+          setBestTotal((best) => (best === null ? total : Math.min(best, total)))
+          setRunning(false)
+          return
+        }
       }
       previous = now
       frame = requestAnimationFrame(tick)
@@ -31,6 +40,7 @@ export function useSimulation(config: SimConfig) {
   return {
     state,
     running,
+    bestTotal,
     playbackSpeed,
     setPlaybackSpeed,
     play: () => setRunning(true),

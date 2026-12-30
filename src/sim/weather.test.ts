@@ -18,6 +18,7 @@ const configWith = (startingCompound: TireCompound, shower: Shower | null): SimC
   pit: DEFAULT_PIT,
   startingCompound,
   startingFuel: 100,
+  raceLaps: 100,
   shower,
 })
 
