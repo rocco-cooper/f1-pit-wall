@@ -29,7 +29,8 @@ src/
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
-  raceLink.ts          Reads and writes the race number in the page address
+  raceLink.ts          Reads and writes the race number and time to beat in the address
+  challenge.ts         Compares a finished race with the time to beat
   components/          Track map, telemetry strip, lap history, pit and playback controls
 ```
 
@@ -114,8 +115,12 @@ change together. Brake fade would break that, so it needs its own change.
 - Every race has a number, which seeds its weather. The page address always holds it
   (`?race=482913`), so the link gives anyone the same shower, forecast and rivals.
 - Refreshing restarts the same race. A missing or invalid number gives a random one.
-- The link holds nothing about your own race. Changing the car, tires or rivals changes
-  the times in old links, but not their weather.
+- After a finish, the copied link also holds your best total for that race
+  (`&beat=1623.837`, in seconds). Whoever opens it sees it as the time to beat, and whether
+  they beat it. It's kept through a reset or refresh, and dropped by a new race.
+- The time is all it holds about your race, not your name or strategy. Anyone can edit it.
+- Changing the car, tires or rivals changes what times are possible in old links, but not
+  their weather.
 
 ## Ghost lap
 

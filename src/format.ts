@@ -1,7 +1,12 @@
-/** Seconds as m:ss.mmm, truncated the way timing screens do. */
-export function formatLapTime(seconds: number): string {
+/** Whole milliseconds in a time, truncated the way timing screens do. */
+export function toMs(seconds: number): number {
   // The epsilon stops values like 1.001 (stored as 1.00099...) losing a millisecond.
-  const ms = Math.floor(seconds * 1000 + 1e-6)
+  return Math.floor(seconds * 1000 + 1e-6)
+}
+
+/** Seconds as m:ss.mmm. */
+export function formatLapTime(seconds: number): string {
+  const ms = toMs(seconds)
   const minutes = Math.floor(ms / 60_000)
   const wholeSeconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0')
   const millis = String(ms % 1000).padStart(3, '0')

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { linkToRace, randomRace, readRace } from './raceLink'
+import { linkToRace, randomRace, readRace, readTarget } from './raceLink'
 
 const PAGE = 'https://example.com/f1-pit-wall/'
 
@@ -23,4 +23,21 @@ test('random races can be linked to', () => {
     const race = randomRace()
     expect(readRace(`?race=${race}`)).toBe(race)
   }
+})
+
+test('a link can carry a time to beat', () => {
+  const url = new URL(linkToRace(PAGE, 482913, 1623.8379))
+  expect(url.search).toBe('?race=482913&beat=1623.837')
+  expect(readTarget(url.search)).toBe(1623.837)
+})
+
+test('a link without a time drops the old one', () => {
+  expect(linkToRace(`${PAGE}?race=1&beat=99.000`, 2)).toBe(`${PAGE}?race=2`)
+})
+
+test('invalid times, and times without a race, are ignored', () => {
+  const invalid = ['', 'beat=', 'beat=abc', 'beat=-5', 'beat=0', 'beat=1e3', 'beat=1.2345', 'beat=1000000']
+  for (const query of invalid) expect(readTarget(`?race=7&${query}`), query).toBeNull()
+  expect(readTarget('?beat=1623.837')).toBeNull()
+  expect(readTarget('?race=abc&beat=1623.837')).toBeNull()
 })

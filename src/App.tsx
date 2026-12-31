@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Challenge } from './components/Challenge'
 import { Controls } from './components/Controls'
 import { LapHistory } from './components/LapHistory'
 import { PitControls } from './components/PitControls'
@@ -10,7 +11,7 @@ import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
 import { formatLapTime } from './format'
 import { useSimulation } from './hooks/useSimulation'
-import { linkToRace, randomRace, readRace } from './raceLink'
+import { linkToRace, randomRace, readRace, readTarget } from './raceLink'
 import {
   createWeather,
   DEFAULT_CAR,
@@ -24,6 +25,7 @@ import {
   rivalDistance,
   standingsAt,
   testCircuit,
+  totalTime,
   wetnessAt,
   type RivalRace,
   type SimConfig,
@@ -63,6 +65,8 @@ export function App() {
   const [{ number, config, weather, rivals }, setRace] = useState(() =>
     createRace(readRace(window.location.search) ?? randomRace()),
   )
+  /** The time that came with the link, in seconds. A new race has none. */
+  const [target, setTarget] = useState(() => readTarget(window.location.search))
   const {
     state,
     running,
@@ -90,14 +94,15 @@ export function App() {
   const gap =
     fastestLap && !state.finished ? gapToGhost(fastestLap, track, distance, lapTime) : null
 
-  // Keeps the address a link to this race.
+  // Keeps the address a link to this race, and the time to beat through a refresh.
   useEffect(() => {
-    window.history.replaceState(null, '', linkToRace(window.location.href, number))
-  }, [number])
+    window.history.replaceState(null, '', linkToRace(window.location.href, number, target))
+  }, [number, target])
 
   const startNewRace = () => {
     const race = createRace(randomRace())
     setRace(race)
+    setTarget(null)
     newRace(race.config)
   }
 
@@ -161,9 +166,12 @@ export function App() {
           <div className="max-lg:contents lg:px-8 lg:py-4 lg:absolute lg:inset-0 lg:overflow-y-auto">
             <div className="mb-4 max-lg:px-5 max-sm:mb-2 sm:max-lg:px-8">
               <Standings standings={standings} rivals={DEFAULT_RIVALS} />
+              {target !== null && (
+                <Challenge target={target} time={state.finished ? totalTime(state.laps) : null} />
+              )}
             </div>
             <div className="max-lg:order-2 max-lg:px-5 max-lg:py-4 sm:max-lg:px-8">
-              <RaceLink key={number} race={number} />
+              <RaceLink key={number} race={number} bestTotal={bestTotal} />
               {bestTotal !== null && (
                 <p className="mb-3 tabular-nums">
                   Best race{' '}
