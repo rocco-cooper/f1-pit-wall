@@ -1,11 +1,11 @@
-import { createSimulation, type LapRecord, type SimConfig } from './simulation'
+import { createSimulation, type LapRecord, type SimConfig, type SimState } from './simulation'
 import type { TireCompound } from './tires'
 
-/** A race planned in advance. */
+/** How to drive a race without a player. */
 export interface RaceStrategy {
   readonly start: TireCompound
-  /** In order. Each stop comes at the end of its lap. */
-  readonly stops: readonly { readonly lap: number; readonly compound: TireCompound }[]
+  /** Asked once a lap, just before the line. Returns the tires to stop for, or null. */
+  stopFor(state: SimState, config: SimConfig): TireCompound | null
 }
 
 export interface RivalSpec {
@@ -15,50 +15,78 @@ export interface RivalSpec {
   readonly strategy: RaceStrategy
 }
 
-/** Planned around `DEFAULT_SHOWER` and a 20-lap race. */
+interface RainPlan {
+  readonly start: TireCompound
+  /** Seconds after the rain starts from which to stop for intermediates. Negative is before. */
+  readonly intersFrom: number
+  /** Seconds after the rain ends from which to go back to dry tires. */
+  readonly dryFrom: number
+  readonly dryTires: TireCompound
+}
+
+/** With less rain than this to come, intermediates aren't worth the stop. In seconds. */
+const MIN_RAIN_LEFT = 60
+/** With fewer laps than this to go, a stop for dry tires costs more than it gains. */
+const MIN_LAPS_LEFT = 3
+
+/**
+ * Stops once for the rain and once after it. These teams know the real times of the
+ * shower, not just the forecast.
+ */
+export function rainStrategy({ start, intersFrom, dryFrom, dryTires }: RainPlan): RaceStrategy {
+  return {
+    start,
+    stopFor({ raceTime, lap, tires }, { shower, raceLaps }) {
+      if (shower === null) return null
+      const end = shower.start + shower.duration
+      if (tires.compound === 'inter') {
+        return raceTime >= end + dryFrom && raceLaps - lap >= MIN_LAPS_LEFT ? dryTires : null
+      }
+      const rainComing = raceTime >= shower.start + intersFrom && raceTime < end - MIN_RAIN_LEFT
+      return rainComing ? 'inter' : null
+    },
+  }
+}
+
 export const DEFAULT_RIVALS: readonly RivalSpec[] = [
   {
     name: 'A',
     note: 'early inters',
-    strategy: {
+    strategy: rainStrategy({
       start: 'medium',
-      stops: [
-        { lap: 4, compound: 'inter' },
-        { lap: 11, compound: 'medium' },
-      ],
-    },
+      intersFrom: -60,
+      dryFrom: 120,
+      dryTires: 'medium',
+    }),
   },
   {
     name: 'B',
     note: 'soft start',
-    strategy: {
-      start: 'soft',
-      stops: [
-        { lap: 5, compound: 'inter' },
-        { lap: 12, compound: 'hard' },
-      ],
-    },
+    strategy: rainStrategy({ start: 'soft', intersFrom: 0, dryFrom: 180, dryTires: 'hard' }),
   },
   {
     name: 'C',
     note: 'late inters',
-    strategy: {
-      start: 'hard',
-      stops: [
-        { lap: 6, compound: 'inter' },
-        { lap: 11, compound: 'medium' },
-      ],
-    },
+    strategy: rainStrategy({ start: 'hard', intersFrom: 75, dryFrom: 120, dryTires: 'medium' }),
   },
 ]
 
-/** Drives a whole race at once. Rivals don't react to anyone, so it can be done in advance. */
+/** Metres before the line at which a strategy is asked about stopping. */
+const CALL_DISTANCE = 200
+/** Seconds simulated at a time. Short enough that no car can pass the whole call zone. */
+const CALL_INTERVAL = 0.25
+
+/** Drives a whole race at once. Rivals don't react to other cars, so it can be done in advance. */
 export function driveStrategy(config: SimConfig, strategy: RaceStrategy): readonly LapRecord[] {
   const sim = createSimulation({ ...config, startingCompound: strategy.start })
-  for (const { lap, compound } of strategy.stops) {
-    while (sim.getState().lap < lap) sim.advance(1)
-    sim.requestBox(compound)
+  let askedOnLap = 0
+  let state = sim.getState()
+  while (!state.finished) {
+    state = sim.advance(CALL_INTERVAL)
+    if (state.lap === askedOnLap || state.distance < config.track.length - CALL_DISTANCE) continue
+    askedOnLap = state.lap
+    const compound = strategy.stopFor(state, config)
+    if (compound !== null) sim.requestBox(compound)
   }
-  while (!sim.getState().finished) sim.advance(1)
-  return sim.getState().laps
+  return state.laps
 }

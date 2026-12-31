@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CAR } from './car'
-import { DEFAULT_RIVALS, driveStrategy, type RaceStrategy } from './rivals'
+import { driveStrategy, type RaceStrategy } from './rivals'
 import { createSimulation, DEFAULT_PIT, FIXED_STEP, type SimConfig } from './simulation'
 import { rivalDistance, standingsAt, type RivalRace } from './standings'
 import { totalTime } from './result'
+import type { TireCompound } from './tires'
 import { testCircuit } from './tracks/testCircuit'
 
 const config: SimConfig = {
@@ -16,14 +17,20 @@ const config: SimConfig = {
   shower: null,
 }
 
+/** Stops at the end of the given laps, whatever the weather. */
+const fixedStops = (
+  start: TireCompound,
+  stops: Partial<Record<number, TireCompound>> = {},
+): RaceStrategy => ({ start, stopFor: ({ lap }) => stops[lap] ?? null })
+
 const race = (name: string, strategy: RaceStrategy): RivalRace => ({
   name,
   laps: driveStrategy(config, strategy),
 })
-const softRival = race('S', { start: 'soft', stops: [] })
-const hardRival = race('H', { start: 'hard', stops: [] })
+const softRival = race('S', fixedStops('soft'))
+const hardRival = race('H', fixedStops('hard'))
 /** Stops at the end of lap 2, like the player in some tests. */
-const stopper = race('X', { start: 'medium', stops: [{ lap: 2, compound: 'hard' }] })
+const stopper = race('X', fixedStops('medium', { 2: 'hard' }))
 
 const place = (standings: ReturnType<typeof standingsAt>) => standings.map((s) => s.name ?? 'YOU')
 
@@ -31,14 +38,6 @@ describe('rival races', () => {
   it('follow their strategy over the whole race', () => {
     expect(stopper.laps.map((l) => l.compound)).toEqual(['medium', 'medium', 'hard', 'hard'])
     expect(stopper.laps.map((l) => l.includesStop)).toEqual([false, false, true, false])
-  })
-
-  it('include default rivals whose stops all fit in the race', () => {
-    for (const { strategy } of DEFAULT_RIVALS) {
-      const laps = driveStrategy({ ...config, raceLaps: 20 }, strategy)
-      expect(laps).toHaveLength(20)
-      expect(laps.filter((l) => l.includesStop)).toHaveLength(strategy.stops.length)
-    }
   })
 
   it('replay where the car really was, including in the pits', () => {

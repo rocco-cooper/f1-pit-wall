@@ -12,6 +12,7 @@ interface ControlsProps {
   onPlay: () => void
   onPause: () => void
   onReset: () => void
+  onNewRace: () => void
 }
 
 export function Controls({
@@ -22,9 +23,10 @@ export function Controls({
   onPlay,
   onPause,
   onReset,
+  onNewRace,
 }: ControlsProps) {
   return (
-    <div className="flex flex-wrap gap-2 sm:gap-3">
+    <div className="flex flex-wrap gap-2 xl:gap-3">
       <SegmentedControl
         legend="Playback speed"
         name="playback-speed"
@@ -36,12 +38,15 @@ export function Controls({
         variant="primary"
         onClick={running ? onPause : onPlay}
         disabled={finished}
-        className="min-w-20 sm:min-w-28"
+        className="min-w-20 xl:min-w-28"
       >
         {running ? 'Pause' : 'Play'}
       </Button>
       <Button variant="secondary" onClick={onReset}>
         Reset
+      </Button>
+      <Button variant="secondary" onClick={onNewRace}>
+        New race
       </Button>
     </div>
   )

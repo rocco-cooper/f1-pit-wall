@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A 2D Formula 1 pit wall and strategy simulator: the user decides when their car pits and which tires to fit, racing three rivals with fixed strategies. React 19, TypeScript, Tailwind 4, Vite, Vitest. `README.md` explains the behaviour of each system (wear, temperatures, fuel, rivals, ghost, weather) and has notes on extending weather and adding brake fade.
+A 2D Formula 1 pit wall and strategy simulator: the user decides when their car pits and which tires to fit, racing three rivals in weather that changes from race to race. React 19, TypeScript, Tailwind 4, Vite, Vitest. `README.md` explains the behaviour of each system (wear, temperatures, fuel, rivals, ghost, weather) and has notes on extending weather and adding brake fade.
 
 ## Commands
 
@@ -24,7 +24,7 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 
 **The engine (`src/sim/`) is pure TypeScript**: no React and no browser APIs. `tsconfig.sim.json` type-checks it without DOM types, so a browser API there fails the build. The UI imports only from `src/sim/index.ts`.
 
-**State flow:** `createSimulation(config)` in `simulation.ts` holds one immutable `SimState` and replaces it on every step. `useSimulation` calls `advance()` once per animation frame and puts the returned state in React. `App.tsx` defines the race's `SimConfig` and passes state down to the components.
+**State flow:** `createSimulation(config)` in `simulation.ts` holds one immutable `SimState` and replaces it on every step. `useSimulation` calls `advance()` once per animation frame and puts the returned state in React. `App.tsx` creates each race (random weather seed, `SimConfig`, rivals) and passes state down to the components.
 
 **Fixed step:** physics always advances by `FIXED_STEP` (1/240 s), so results don't depend on frame rate. Playback speed only multiplies the time passed to `advance()`; never change the step for it.
 
@@ -32,7 +32,7 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 
 **Values derived from state are not stored in it:** wetness, forecast, standings, ghost position and gap are computed from `SimState` by the caller (see `App.tsx`).
 
-**Rivals are recordings.** `driveStrategy` runs each rival's whole race through the same engine at page load, and `standings.ts` replays the resulting `LapRecord`s. This only works while cars don't affect each other; traffic would need all cars stepped together.
+**Rivals are recordings.** `driveStrategy` runs each rival's whole race through the same engine before each new race, and `standings.ts` replays the resulting `LapRecord`s. This only works while cars don't affect each other; traffic would need all cars stepped together.
 
 ### Things that are easy to break
 

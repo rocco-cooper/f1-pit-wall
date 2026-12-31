@@ -14,6 +14,17 @@ export function formatCountdown(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
+/** Precision of a time range, in seconds. */
+const RANGE_STEP = 15
+
+/** A range as m:ss–m:ss, rounded outwards so it still holds every time in it. */
+export function formatCountdownRange(earliest: number, latest: number): string {
+  if (earliest === latest) return formatCountdown(latest)
+  const from = Math.floor(earliest / RANGE_STEP) * RANGE_STEP
+  const to = Math.ceil(latest / RANGE_STEP) * RANGE_STEP
+  return `${formatCountdown(from)}–${formatCountdown(to)}`
+}
+
 export function toKmh(metresPerSecond: number): number {
   return Math.round(metresPerSecond * 3.6)
 }

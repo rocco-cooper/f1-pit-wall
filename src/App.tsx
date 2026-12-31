@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Controls } from './components/Controls'
 import { LapHistory } from './components/LapHistory'
 import { PitControls } from './components/PitControls'
@@ -9,10 +10,10 @@ import { WeatherStatus } from './components/WeatherStatus'
 import { formatLapTime } from './format'
 import { useSimulation } from './hooks/useSimulation'
 import {
+  createWeather,
   DEFAULT_CAR,
   DEFAULT_PIT,
   DEFAULT_RIVALS,
-  DEFAULT_SHOWER,
   driveStrategy,
   forecastAt,
   gapToGhost,
@@ -24,25 +25,38 @@ import {
   wetnessAt,
   type RivalRace,
   type SimConfig,
+  type Weather,
 } from './sim'
 
-const CONFIG: SimConfig = {
+/** Everything but the weather, which each race gets its own. */
+const RACE_CONFIG: Omit<SimConfig, 'shower'> = {
   track: testCircuit,
   car: DEFAULT_CAR,
   pit: DEFAULT_PIT,
   startingCompound: 'medium',
   startingFuel: 100,
   raceLaps: 20,
-  shower: DEFAULT_SHOWER,
 }
 
-/** Driven once, when the page loads: the same race happens every time. */
-const RIVALS: readonly RivalRace[] = DEFAULT_RIVALS.map(({ name, strategy }) => ({
-  name,
-  laps: driveStrategy(CONFIG, strategy),
-}))
+interface Race {
+  config: SimConfig
+  weather: Weather
+  rivals: readonly RivalRace[]
+}
+
+/** Random weather, and the rivals' races in it, driven in advance. */
+function createRace(): Race {
+  const weather = createWeather(Math.floor(Math.random() * 2 ** 32))
+  const config = { ...RACE_CONFIG, shower: weather.shower }
+  const rivals = DEFAULT_RIVALS.map(({ name, strategy }) => ({
+    name,
+    laps: driveStrategy(config, strategy),
+  }))
+  return { config, weather, rivals }
+}
 
 export function App() {
+  const [{ config, weather, rivals }, setRace] = useState(createRace)
   const {
     state,
     running,
@@ -52,15 +66,16 @@ export function App() {
     play,
     pause,
     reset,
+    newRace,
     requestBox,
     cancelBox,
     setStartingTires,
-  } = useSimulation(CONFIG)
-  const { track, shower, raceLaps } = CONFIG
+  } = useSimulation(config)
+  const { track, shower, raceLaps } = config
   const { fastestLap, distance, lapTime, raceTime } = state
   const wetness = wetnessAt(shower, raceTime)
-  const standings = standingsAt(track, state, RIVALS)
-  const rivalPoints = RIVALS.map((rival) => ({
+  const standings = standingsAt(track, state, rivals)
+  const rivalPoints = rivals.map((rival) => ({
     name: rival.name,
     point: pointAt(track, rivalDistance(track, rival, raceTime)),
   }))
@@ -69,14 +84,20 @@ export function App() {
   const gap =
     fastestLap && !state.finished ? gapToGhost(fastestLap, track, distance, lapTime) : null
 
+  const startNewRace = () => {
+    const race = createRace()
+    setRace(race)
+    newRace(race.config)
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-baseline justify-between gap-4 px-5 pt-4 sm:px-8 sm:pt-6">
         <h1 className="text-xl font-semibold">
-          Pit wall <span className="font-normal text-mist">· Car 1</span>
+          Pit wall <span className="font-normal text-mist max-sm:hidden">· Car 1</span>
         </h1>
         <div className="flex gap-6">
-          <WeatherStatus forecast={forecastAt(shower, raceTime)} />
+          <WeatherStatus forecast={forecastAt(weather, raceTime)} />
           <p className="text-mist max-sm:hidden">
             {track.name}, {(track.length / 1000).toFixed(1)} km
           </p>
@@ -102,7 +123,7 @@ export function App() {
         </div>
         <div className="flex flex-col gap-6 bg-board px-5 py-6 sm:px-8 lg:col-span-2">
           <TelemetryStrip state={state} raceLaps={raceLaps} gap={gap} wetness={wetness} />
-          <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <PitControls
               state={state}
               finalLap={state.lap === raceLaps}
@@ -118,6 +139,7 @@ export function App() {
               onPlay={play}
               onPause={pause}
               onReset={reset}
+              onNewRace={startNewRace}
             />
           </div>
         </div>

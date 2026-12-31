@@ -38,7 +38,7 @@ result at any frame rate. The UI converts units for display.
 ## Architecture & design decisions
 
 **The rivals are recordings.** A, B and C each drive a full race through the same
-engine as you when the page loads, and the app replays their laps against yours. I
+engine as you before each new race, and the app replays their laps against yours. I
 didn't run four live cars because nothing they do depends on you, so the result would
 be the same with more work every frame. The recordings also hold the time at every 5 m
 of track, so gaps are real time gaps, not estimates from distance and speed. The catch:
@@ -59,8 +59,8 @@ change together. Brake fade would break that, so it needs its own change.
 
 - **Traffic and overtaking.** Cars pass through each other. Fixing that means running
   all four together.
-- **Changing weather.** The shower comes at the same time every race. That makes
-  strategies easy to compare, but it also means one plan always wins.
+- **More kinds of weather.** Every race gets one shower. There are no dry races, light
+  rain or false alarms.
 
 ## How tires and pit stops work
 
@@ -94,13 +94,16 @@ change together. Brake fade would break that, so it needs its own change.
   the line, `SimState.finished` turns true and nothing changes until a reset.
 - The result is the sum of the lap times, so it's exact at every playback speed.
 - A stop can't be requested on the final lap, because it would never happen.
-- The best total survives a reset but not a page reload. It's kept in
-  `useSimulation`, because the engine only knows about one race.
+- The best total survives a reset, but not a new race or a page reload. It's kept in
+  `useSimulation`, because the engine only knows about one attempt.
 
 ## Rivals and standings
 
-- Each rival in `DEFAULT_RIVALS` drives your car with a fixed strategy. `App.tsx` runs
-  their races with the same `SimConfig` as yours.
+- Each rival in `DEFAULT_RIVALS` drives your car with a strategy of its own. `App.tsx`
+  runs their races with the same `SimConfig` as yours.
+- Their stops follow the rain, not lap numbers: A goes to intermediates about a minute
+  before it, B once it starts and C when the track is soaked. They know the real times,
+  where you only get the forecast.
 - A gap is the time since the leader was at the same place on track. When you
   finish, the standings switch to total times, including for cars still driving.
 - Starting tires can be changed until the race begins, and are kept by a reset.
@@ -115,8 +118,11 @@ change together. Brake fade would break that, so it needs its own change.
 
 ## Weather
 
-- One shower is set in `SimConfig.shower` (`null` for a dry race). It comes at the
-  same race time every run, so you can compare strategies after a reset.
+- `createWeather` turns a seed into one shower, starting 3 to 14 minutes in and lasting
+  4 to 7. The UI picks the seed at random for each new race. A reset keeps the weather,
+  so you can compare strategies.
+- The forecast is a range that always holds the real time and narrows as it gets closer.
+  It's exact for the last 30 seconds.
 - Wetness is worked out from race time alone, so it isn't stored in the state. The
   track takes 90 s of rain to soak and 4 minutes to dry.
 - Each compound has a dry and a fully wet grip, blended by wetness. Intermediates
@@ -124,7 +130,7 @@ change together. Brake fade would break that, so it needs its own change.
 
 ## Where the next features go
 
-- **Changing or random weather:** replace the single `Shower` in `weather.ts`; the
-  rest of the engine only asks for the wetness at a time.
+- **More kinds of weather:** `weather.ts` holds a single `Shower`. The physics only asks
+  for the wetness at a time, but the forecast and `rainStrategy` expect one shower.
 - **Brake fade:** rescaling limits by grip assumes cornering and braking change
   together, so a brakes-only effect needs `computeCornerLimits` rerun.

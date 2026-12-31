@@ -1,4 +1,4 @@
-import { formatCountdown } from '../format'
+import { formatCountdownRange } from '../format'
 import type { Forecast } from '../sim'
 
 export function WeatherStatus({ forecast }: { forecast: Forecast }) {
@@ -15,9 +15,9 @@ function describeForecast(forecast: Forecast): string {
     case 'dry':
       return 'Dry'
     case 'rain-expected':
-      return `Rain in ${formatCountdown(forecast.seconds)}`
+      return `Rain in ${formatCountdownRange(forecast.earliest, forecast.latest)}`
     case 'raining':
-      return `Rain, stops in ${formatCountdown(forecast.seconds)}`
+      return `Rain, stops in ${formatCountdownRange(forecast.earliest, forecast.latest)}`
     case 'drying':
       return 'Track drying'
   }

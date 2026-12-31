@@ -4,13 +4,21 @@ import { createSimulation, DEFAULT_PIT, FIXED_STEP, initialState, type SimConfig
 import { COMPOUNDS, freshTires, tireGrip, type TireCompound } from './tires'
 import { testCircuit } from './tracks/testCircuit'
 import {
-  DEFAULT_SHOWER,
+  createWeather,
   DRYING_TIME,
+  DURATION_RANGE,
+  EXACT_FROM,
   forecastAt,
+  START_RANGE,
   wetnessAt,
   WETTING_TIME,
   type Shower,
+  type Weather,
 } from './weather'
+
+/** Rain starts around lap 5 and lasts about five laps. */
+const SHOWER: Shower = { start: 300, duration: 360 }
+const { start, duration } = SHOWER
 
 const configWith = (startingCompound: TireCompound, shower: Shower | null): SimConfig => ({
   track: testCircuit,
@@ -36,24 +44,23 @@ function raceTime(
   return sim.getState().laps.reduce((total, { time }) => total + time, 0)
 }
 
-const { start, duration } = DEFAULT_SHOWER
 const end = start + duration
 
 describe('track wetness', () => {
   it('rises in the rain, then falls until the track is dry', () => {
-    expect(wetnessAt(DEFAULT_SHOWER, 0)).toBe(0)
-    expect(wetnessAt(DEFAULT_SHOWER, start)).toBe(0)
-    expect(wetnessAt(DEFAULT_SHOWER, start + WETTING_TIME / 2)).toBeCloseTo(0.5)
-    expect(wetnessAt(DEFAULT_SHOWER, start + WETTING_TIME)).toBe(1)
-    expect(wetnessAt(DEFAULT_SHOWER, end)).toBe(1)
-    expect(wetnessAt(DEFAULT_SHOWER, end + DRYING_TIME / 2)).toBeCloseTo(0.5)
-    expect(wetnessAt(DEFAULT_SHOWER, end + DRYING_TIME)).toBe(0)
+    expect(wetnessAt(SHOWER, 0)).toBe(0)
+    expect(wetnessAt(SHOWER, start)).toBe(0)
+    expect(wetnessAt(SHOWER, start + WETTING_TIME / 2)).toBeCloseTo(0.5)
+    expect(wetnessAt(SHOWER, start + WETTING_TIME)).toBe(1)
+    expect(wetnessAt(SHOWER, end)).toBe(1)
+    expect(wetnessAt(SHOWER, end + DRYING_TIME / 2)).toBeCloseTo(0.5)
+    expect(wetnessAt(SHOWER, end + DRYING_TIME)).toBe(0)
   })
 
   it('stays between dry and fully wet', () => {
     for (let t = 0; t < end + 2 * DRYING_TIME; t++) {
-      expect(wetnessAt(DEFAULT_SHOWER, t)).toBeGreaterThanOrEqual(0)
-      expect(wetnessAt(DEFAULT_SHOWER, t)).toBeLessThanOrEqual(1)
+      expect(wetnessAt(SHOWER, t)).toBeGreaterThanOrEqual(0)
+      expect(wetnessAt(SHOWER, t)).toBeLessThanOrEqual(1)
     }
   })
 
@@ -68,14 +75,73 @@ describe('track wetness', () => {
   })
 })
 
+describe('weather', () => {
+  const seeds = Array.from({ length: 500 }, (_, i) => i * 7919)
+
+  it('is the same for the same seed, and different for others', () => {
+    expect(createWeather(42)).toEqual(createWeather(42))
+    expect(new Set(seeds.map((seed) => createWeather(seed).shower.start)).size).toBe(seeds.length)
+  })
+
+  it('uses the whole range of start times and lengths, and nothing outside it', () => {
+    const showers = seeds.map((seed) => createWeather(seed).shower)
+    for (const [values, [min, max]] of [
+      [showers.map((s) => s.start), START_RANGE],
+      [showers.map((s) => s.duration), DURATION_RANGE],
+    ] as const) {
+      const margin = (max - min) * 0.05
+      expect(Math.min(...values)).toBeGreaterThanOrEqual(min)
+      expect(Math.min(...values)).toBeLessThan(min + margin)
+      expect(Math.max(...values)).toBeLessThanOrEqual(max)
+      expect(Math.max(...values)).toBeGreaterThan(max - margin)
+    }
+  })
+})
+
 describe('forecast', () => {
-  it('counts down to the rain, then to its end, then reports drying', () => {
-    expect(forecastAt(DEFAULT_SHOWER, start - 40)).toEqual({ phase: 'rain-expected', seconds: 40 })
-    expect(forecastAt(DEFAULT_SHOWER, start)).toEqual({ phase: 'raining', seconds: duration })
-    expect(forecastAt(DEFAULT_SHOWER, end - 5)).toEqual({ phase: 'raining', seconds: 5 })
-    expect(forecastAt(DEFAULT_SHOWER, end)).toEqual({ phase: 'drying' })
-    expect(forecastAt(DEFAULT_SHOWER, end + DRYING_TIME)).toEqual({ phase: 'dry' })
-    expect(forecastAt(null, 0)).toEqual({ phase: 'dry' })
+  const weather: Weather = {
+    shower: SHOWER,
+    startError: { early: 0.2, late: 0.4 },
+    endError: { early: 0.3, late: 0.1 },
+  }
+
+  it('gives a range for the rain, then for its end, then reports drying', () => {
+    const before = forecastAt(weather, start - 130)
+    expect(before).toEqual({ phase: 'rain-expected', earliest: 110, latest: 170 })
+    const during = forecastAt(weather, end - 130)
+    expect(during).toEqual({ phase: 'raining', earliest: 100, latest: 140 })
+    expect(forecastAt(weather, end)).toEqual({ phase: 'drying' })
+    expect(forecastAt(weather, end + DRYING_TIME)).toEqual({ phase: 'dry' })
+  })
+
+  it('is exact shortly before a change', () => {
+    const exact = { earliest: EXACT_FROM, latest: EXACT_FROM }
+    expect(forecastAt(weather, start - EXACT_FROM)).toEqual({ phase: 'rain-expected', ...exact })
+    expect(forecastAt(weather, end - EXACT_FROM)).toEqual({ phase: 'raining', ...exact })
+  })
+
+  it('always contains the real time, and never widens', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const random = createWeather(seed)
+      const rainStart = random.shower.start
+      const rainEnd = rainStart + random.shower.duration
+      let previous = { phase: '', from: 0, to: Infinity }
+      for (let now = 0; now < rainEnd; now++) {
+        const forecast = forecastAt(random, now)
+        if (!('earliest' in forecast)) throw new Error('Expected a time range')
+        const { phase } = forecast
+        const from = now + forecast.earliest
+        const to = now + forecast.latest
+        const real = phase === 'raining' ? rainEnd : rainStart
+        expect(from).toBeLessThanOrEqual(real + 1e-9)
+        expect(to).toBeGreaterThanOrEqual(real - 1e-9)
+        if (phase === previous.phase) {
+          expect(from).toBeGreaterThanOrEqual(previous.from - 1e-9)
+          expect(to).toBeLessThanOrEqual(previous.to + 1e-9)
+        }
+        previous = { phase, from, to }
+      }
+    }
   })
 })
 
@@ -100,8 +166,8 @@ describe('strategy', () => {
   const switchToInters = { 5: 'inter', 11: 'hard' } as const
 
   it('rewards stopping for intermediates in the shower', () => {
-    const stayOut = raceTime('hard', {}, DEFAULT_SHOWER)
-    expect(raceTime('hard', switchToInters, DEFAULT_SHOWER)).toBeLessThan(stayOut - 10)
+    const stayOut = raceTime('hard', {}, SHOWER)
+    expect(raceTime('hard', switchToInters, SHOWER)).toBeLessThan(stayOut - 10)
   })
 
   it('makes the same stops a loss in a dry race', () => {
@@ -111,7 +177,7 @@ describe('strategy', () => {
 
 describe('race clock', () => {
   it('keeps running in the pits', () => {
-    const sim = createSimulation(configWith('medium', DEFAULT_SHOWER))
+    const sim = createSimulation(configWith('medium', SHOWER))
     sim.requestBox('inter')
     while (sim.getState().pitTimeLeft === 0) sim.advance(FIXED_STEP)
     const before = sim.getState().raceTime
@@ -121,16 +187,16 @@ describe('race clock', () => {
   })
 
   it('goes back to a dry track before the same shower on reset', () => {
-    const config = configWith('medium', DEFAULT_SHOWER)
+    const config = configWith('medium', SHOWER)
     const sim = createSimulation(config)
-    expect(wetnessAt(DEFAULT_SHOWER, sim.advance(start + WETTING_TIME).raceTime)).toBeGreaterThan(0.9)
+    expect(wetnessAt(SHOWER, sim.advance(start + WETTING_TIME).raceTime)).toBeGreaterThan(0.9)
     expect(sim.reset()).toEqual(initialState(config))
     expect(sim.getState().raceTime).toBe(0)
   })
 
   it('gives the same wet race at 20x as at 1x', () => {
     const run = (framesPerSecond: number) => {
-      const sim = createSimulation(configWith('medium', DEFAULT_SHOWER))
+      const sim = createSimulation(configWith('medium', SHOWER))
       // Half a step extra keeps rounding from deciding whether the last step runs.
       sim.advance(FIXED_STEP / 2)
       for (let i = 0; i < 480 * framesPerSecond; i++) sim.advance(1 / framesPerSecond)
