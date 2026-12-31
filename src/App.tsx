@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Challenge } from './components/Challenge'
 import { Controls } from './components/Controls'
+import { Debrief } from './components/Debrief'
 import { LapHistory } from './components/LapHistory'
 import { PitControls } from './components/PitControls'
 import { PitStatus } from './components/PitStatus'
@@ -140,7 +141,17 @@ export function App() {
           </div>
         </div>
         <div className="flex flex-col gap-6 bg-board px-5 py-6 max-lg:order-1 max-lg:flex-col-reverse sm:px-8 lg:col-span-2">
-          <TelemetryStrip state={state} raceLaps={raceLaps} gap={gap} wetness={wetness} />
+          {state.finished ? (
+            <Debrief
+              laps={state.laps}
+              standings={standings}
+              rivals={rivals}
+              shower={shower}
+              laneTime={config.pit.laneTime}
+            />
+          ) : (
+            <TelemetryStrip state={state} raceLaps={raceLaps} gap={gap} wetness={wetness} />
+          )}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <PitControls
               state={state}

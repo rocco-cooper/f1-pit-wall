@@ -25,6 +25,7 @@ src/
     rivals.ts          Rival strategies, driven in advance
     standings.ts       Race order, gaps to the leader, rival positions
     result.ts          Total time and stints of a race
+    debrief.ts         Where a race was won or lost against another car
     simulation.ts      State, fixed-step loop, lap timing and history, pit stops
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
@@ -98,6 +99,18 @@ change together. Brake fade would break that, so it needs its own change.
 - A stop can't be requested on the final lap, because it would never happen.
 - The best total survives a reset, but not a new race or a page reload. It's kept in
   `useSimulation`, because the engine only knows about one attempt.
+
+## Debrief
+
+- After the finish, the readouts make way for a comparison with each rival: tires used, and
+  time lost in the pit lane, on wet laps and on dry laps. The three always add up to the gap.
+- Pit stops count only the time standing in the pit lane. Slow laps on cold tires count as
+  wet or dry laps.
+- Lap 7 is compared with lap 7, and is wet if your track was wet when you started or
+  finished it. A rival far ahead or behind meets the same rain on another lap, so the split
+  between wet and dry is approximate.
+- The line below picks the costliest run of up to four laps against the winner, or the best
+  one against second place if you won. It leaves out time in the pit lane.
 
 ## Rivals and standings
 
