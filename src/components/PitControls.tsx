@@ -24,10 +24,19 @@ interface PitControlsProps {
   finalLap: boolean
   onBox: (compound: TireCompound) => void
   onCancel: () => void
+  onStartingTiresChange: (compound: TireCompound) => void
 }
 
-export function PitControls({ state, finalLap, onBox, onCancel }: PitControlsProps) {
+/** Picks the starting tires on the grid, then plans stops during the race. */
+export function PitControls({
+  state,
+  finalLap,
+  onBox,
+  onCancel,
+  onStartingTiresChange,
+}: PitControlsProps) {
   const [selected, setSelected] = useState<TireCompound>('hard')
+  const onGrid = state.raceTime === 0
   const boxing = state.boxRequest !== null
   const inPits = state.pitTimeLeft > 0
 
@@ -39,19 +48,25 @@ export function PitControls({ state, finalLap, onBox, onCancel }: PitControlsPro
   return (
     <div className="flex flex-wrap items-center gap-3">
       <SegmentedControl
-        legend="Tires for the next stop"
+        legend={onGrid ? 'Starting tires' : 'Tires for the next stop'}
         name="next-compound"
         options={COMPOUND_CHOICES}
-        value={selected}
-        onChange={select}
+        value={onGrid ? state.tires.compound : selected}
+        onChange={onGrid ? onStartingTiresChange : select}
       />
       <Button
         variant={boxing ? 'secondary' : 'primary'}
         onClick={boxing ? onCancel : () => onBox(selected)}
-        disabled={inPits || finalLap}
+        disabled={onGrid || inPits || finalLap}
         className="min-w-38"
       >
-        {boxing ? 'Cancel stop' : finalLap ? 'Final lap' : 'Box this lap'}
+        {onGrid
+          ? 'Starting tires'
+          : boxing
+            ? 'Cancel stop'
+            : finalLap
+              ? 'Final lap'
+              : 'Box this lap'}
       </Button>
     </div>
   )

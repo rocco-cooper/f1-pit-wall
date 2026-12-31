@@ -1,6 +1,9 @@
 import type { Track } from './track'
 
-/** Lap time in seconds on reaching each track point, in order. Starts with 0 at the line. */
+/**
+ * Lap time in seconds on reaching each track point, in order. Starts at the line with
+ * 0, or with the time of leaving the pits if the lap began with a stop.
+ */
 export type LapTrace = readonly number[]
 
 /** A completed lap that can be replayed. */
@@ -34,6 +37,7 @@ export function ghostDistance(ghost: GhostLap, track: Track, lapTime: number): n
   // Find the last point the ghost has reached.
   let low = 0
   let high = ghost.trace.length - 1
+  if (lapTime <= ghost.trace[0]) return 0
   while (low < high) {
     const middle = Math.ceil((low + high) / 2)
     if (ghost.trace[middle] <= lapTime) low = middle
@@ -41,7 +45,11 @@ export function ghostDistance(ghost: GhostLap, track: Track, lapTime: number): n
   }
   const reachedAt = ghost.trace[low]
   const nextAt = ghost.trace[low + 1] ?? ghost.time
-  return (low + (lapTime - reachedAt) / (nextAt - reachedAt)) * track.spacing
+  // Lap 1 starts from rest, so distance first grows with the square of time. Later
+  // in the lap, neighbouring times are so close that both powers give the same result.
+  const power = ghost.lap === 1 ? 2 : 1
+  const share = (lapTime ** power - reachedAt ** power) / (nextAt ** power - reachedAt ** power)
+  return (low + share) * track.spacing
 }
 
 /** Seconds behind the ghost at the same place on track. Negative when ahead. */

@@ -5,6 +5,7 @@ import { pointAt, type Track, type Vec2 } from '../sim'
 const ROAD_WIDTH = 34
 const EDGE_WIDTH = 46
 const CAR_RADIUS = 27
+const RIVAL_RADIUS = 21
 const MARGIN = 45
 
 interface TrackViewProps {
@@ -12,6 +13,7 @@ interface TrackViewProps {
   car: Vec2
   /** The fastest lap being replayed, or null before there is one. */
   ghost: Vec2 | null
+  rivals: readonly { name: string; point: Vec2 }[]
   /** A stop is queued for the end of this lap. */
   boxing: boolean
   inPits: boolean
@@ -19,13 +21,13 @@ interface TrackViewProps {
   wetness: number
 }
 
-export function TrackView({ track, car, ghost, boxing, inPits, wetness }: TrackViewProps) {
+export function TrackView({ track, car, ghost, rivals, boxing, inPits, wetness }: TrackViewProps) {
   return (
     <svg
       viewBox={viewBoxFor(track)}
       className="size-full"
       role="img"
-      aria-label={`Map of ${track.name} showing the car's position`}
+      aria-label={`Map of ${track.name} showing the position of each car`}
     >
       <Circuit track={track} boxing={boxing} wetness={Math.round(wetness * 50) / 50} />
       {ghost && (
@@ -37,6 +39,19 @@ export function TrackView({ track, car, ghost, boxing, inPits, wetness }: TrackV
           className="fill-dusk stroke-fastest"
         />
       )}
+      {rivals.map(({ name, point }) => (
+        <g key={name} transform={`translate(${point.x} ${point.y})`}>
+          <circle r={RIVAL_RADIUS} strokeWidth={6} className="fill-chalk stroke-board" />
+          <text
+            y={10}
+            textAnchor="middle"
+            fontSize={29}
+            className="fill-board font-bold"
+          >
+            {name}
+          </text>
+        </g>
+      ))}
       {boxing && (
         <circle
           cx={car.x}

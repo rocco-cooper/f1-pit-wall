@@ -1,8 +1,8 @@
 # F1 pit wall
 
-A 2D Formula 1 pit wall and strategy simulator. One car laps one circuit, burning
+A 2D Formula 1 pit wall and strategy simulator. Your car laps one circuit, burning
 fuel and wearing out its tires, and you decide when to pit and what to fit. The
-race is 20 laps; the aim is the lowest total time.
+race is 20 laps against three rivals with strategies of their own.
 
 ```sh
 npm install
@@ -22,6 +22,8 @@ src/
     thermal.ts         Tire and brake heating, cooling and working windows
     weather.ts         Rain shower, track wetness and forecast
     ghost.ts           Lap recordings, ghost position and gap
+    rivals.ts          Rival strategies, driven in advance
+    standings.ts       Race order, gaps to the leader, rival positions
     result.ts          Total time and stints of a race
     simulation.ts      State, fixed-step loop, lap timing and history, pit stops
     tracks/            Circuit layouts
@@ -69,6 +71,16 @@ result at any frame rate. The UI converts units for display.
 - A stop can't be requested on the final lap, because it would never happen.
 - The best total survives a reset but not a page reload. It's kept in
   `useSimulation`, because the engine only knows about one race.
+
+## Rivals and standings
+
+- Each rival in `DEFAULT_RIVALS` drives your car with a fixed strategy. They don't
+  react to you or to each other, and cars pass through one another.
+- Their races are therefore simulated once, when the page loads, and replayed from
+  the lap recordings. `App.tsx` does this with the same `SimConfig` as your race.
+- A gap is the time since the leader was at the same place on track. When you
+  finish, the standings switch to total times, including for cars still driving.
+- Starting tires can be changed until the race begins, and are kept by a reset.
 
 ## Ghost lap
 

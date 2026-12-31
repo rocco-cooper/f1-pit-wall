@@ -1,5 +1,6 @@
 export { DEFAULT_CAR, type CarSpec } from './car'
 export { gapToGhost, ghostDistance, type GhostLap } from './ghost'
+export { DEFAULT_RIVALS, driveStrategy, type RaceStrategy, type RivalSpec } from './rivals'
 export { stintsOf, totalTime, type Stint } from './result'
 export {
   createSimulation,
@@ -10,6 +11,7 @@ export {
   type SimState,
   type Simulation,
 } from './simulation'
+export { rivalDistance, standingsAt, type RivalRace, type Standing } from './standings'
 export { BRAKE_WINDOW, TIRE_WINDOW, type TempWindow } from './thermal'
 export { COMPOUNDS, type CompoundSpec, type TireCompound, type TireState } from './tires'
 export { buildTrack, pointAt, type Track, type TrackDefinition, type Vec2 } from './track'

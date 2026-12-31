@@ -2,14 +2,20 @@ import { formatLapTime } from '../format'
 import { stintsOf, totalTime, type LapRecord } from '../sim'
 import { COMPOUND_NAMES } from './compounds'
 
-/** Total time and strategy of a finished race, on one line. */
-export function RaceResult({ laps }: { laps: readonly LapRecord[] }) {
+/** Position, total time and strategy of a finished race, on one line. */
+interface RaceResultProps {
+  laps: readonly LapRecord[]
+  position: number
+}
+
+export function RaceResult({ laps, position }: RaceResultProps) {
   const stints = stintsOf(laps)
   const stops = stints.length - 1
   return (
     <>
       <strong className="flex items-center rounded-l-sm bg-chalk px-2 font-bold sm:px-3 text-board">
-        Finished
+        {/* Phones only have room for the position. */}
+        <span className="max-sm:sr-only">Finished&nbsp;</span>P{position}
       </strong>
       <span className="flex min-w-0 items-center gap-2 rounded-r-sm bg-board px-2 tabular-nums sm:gap-3 sm:px-3">
         <span className="font-semibold">{formatLapTime(totalTime(laps))}</span>

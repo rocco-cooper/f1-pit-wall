@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-A 2D Formula 1 pit wall and strategy simulator: one car laps one circuit while the user decides when to pit and which tires to fit. React 19, TypeScript, Tailwind 4, Vite, Vitest. `README.md` explains the behaviour of each system (wear, temperatures, fuel, ghost, weather) and has notes on extending weather and adding brake fade.
+A 2D Formula 1 pit wall and strategy simulator: the user decides when their car pits and which tires to fit, racing three rivals with fixed strategies. React 19, TypeScript, Tailwind 4, Vite, Vitest. `README.md` explains the behaviour of each system (wear, temperatures, fuel, rivals, ghost, weather) and has notes on extending weather and adding brake fade.
 
 ## Commands
 
@@ -30,7 +30,9 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 
 **One step** (`drive` in `simulation.ts`) computes grip from tires and wetness, then speed limit, speed and distance, then heat, wear and fuel. The other `sim` modules supply the pure functions it calls. A step that crosses the start line is split there, for lap times finer than one step.
 
-**Values derived from state are not stored in it:** wetness, forecast, ghost position and gap are computed from `SimState` by the caller (see `App.tsx`).
+**Values derived from state are not stored in it:** wetness, forecast, standings, ghost position and gap are computed from `SimState` by the caller (see `App.tsx`).
+
+**Rivals are recordings.** `driveStrategy` runs each rival's whole race through the same engine at page load, and `standings.ts` replays the resulting `LapRecord`s. This only works while cars don't affect each other; traffic would need all cars stepped together.
 
 ### Things that are easy to break
 

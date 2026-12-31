@@ -2,6 +2,7 @@ import { Controls } from './components/Controls'
 import { LapHistory } from './components/LapHistory'
 import { PitControls } from './components/PitControls'
 import { PitStatus } from './components/PitStatus'
+import { Standings } from './components/Standings'
 import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
@@ -10,13 +11,18 @@ import { useSimulation } from './hooks/useSimulation'
 import {
   DEFAULT_CAR,
   DEFAULT_PIT,
+  DEFAULT_RIVALS,
   DEFAULT_SHOWER,
+  driveStrategy,
   forecastAt,
   gapToGhost,
   ghostDistance,
   pointAt,
+  rivalDistance,
+  standingsAt,
   testCircuit,
   wetnessAt,
+  type RivalRace,
   type SimConfig,
 } from './sim'
 
@@ -30,6 +36,12 @@ const CONFIG: SimConfig = {
   shower: DEFAULT_SHOWER,
 }
 
+/** Driven once, when the page loads: the same race happens every time. */
+const RIVALS: readonly RivalRace[] = DEFAULT_RIVALS.map(({ name, strategy }) => ({
+  name,
+  laps: driveStrategy(CONFIG, strategy),
+}))
+
 export function App() {
   const {
     state,
@@ -42,10 +54,17 @@ export function App() {
     reset,
     requestBox,
     cancelBox,
+    setStartingTires,
   } = useSimulation(CONFIG)
   const { track, shower, raceLaps } = CONFIG
   const { fastestLap, distance, lapTime, raceTime } = state
   const wetness = wetnessAt(shower, raceTime)
+  const standings = standingsAt(track, state, RIVALS)
+  const position = standings.findIndex(({ name }) => name === null) + 1
+  const rivalPoints = RIVALS.map((rival) => ({
+    name: rival.name,
+    point: pointAt(track, rivalDistance(track, rival, raceTime)),
+  }))
   const ghost = fastestLap && pointAt(track, ghostDistance(fastestLap, track, lapTime))
   // The car is back on the line once finished, so there is no gap left to measure.
   const gap =
@@ -65,13 +84,14 @@ export function App() {
 
       <main className="grid flex-1 grid-rows-[1fr_auto_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-[1fr_auto]">
         <div className="flex min-w-0 flex-col">
-          <PitStatus state={state} />
+          <PitStatus state={state} position={position} />
           <div className="relative min-h-60 flex-1">
             <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
               <TrackView
                 track={track}
                 car={pointAt(track, distance)}
                 ghost={ghost}
+                rivals={rivalPoints}
                 boxing={state.boxRequest !== null}
                 inPits={state.pitTimeLeft > 0}
                 wetness={wetness}
@@ -87,6 +107,7 @@ export function App() {
               finalLap={state.lap === raceLaps}
               onBox={requestBox}
               onCancel={cancelBox}
+              onStartingTiresChange={setStartingTires}
             />
             <Controls
               running={running}
@@ -100,8 +121,9 @@ export function App() {
           </div>
         </div>
         {/* Beside the map on wide screens, where it scrolls instead of stretching the page. */}
-        <section aria-label="Lap history" className="relative lg:col-start-2 lg:row-start-1">
+        <section aria-label="Standings and lap history" className="relative lg:col-start-2 lg:row-start-1">
           <div className="px-5 py-4 sm:px-8 lg:absolute lg:inset-0 lg:overflow-y-auto">
+            <Standings standings={standings} />
             {bestTotal !== null && (
               <p className="mb-3 tabular-nums">
                 Best race{' '}

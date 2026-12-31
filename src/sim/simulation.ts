@@ -16,6 +16,7 @@ export interface LapRecord {
   readonly wear: number
   /** Whether `time` includes a pit stop. */
   readonly includesStop: boolean
+  readonly trace: LapTrace
 }
 
 /** Everything that changes while the simulation runs. Never mutated in place. */
@@ -86,7 +87,9 @@ export interface Simulation {
   /** Pits at the end of this lap. Call again to change the compound. Ignored on the final lap. */
   requestBox(compound: TireCompound): SimState
   cancelBox(): SimState
-  /** Puts the car back on the start line, at rest, on lap 1 with new tires and full fuel. */
+  /** Changes the tires on the grid, for this race and after a reset. Ignored once it has begun. */
+  setStartingTires(compound: TireCompound): SimState
+  /** Puts the car back on the start line, at rest, on lap 1 with new starting tires and full fuel. */
   reset(): SimState
 }
 
@@ -119,6 +122,7 @@ export function createSimulation(config: SimConfig): Simulation {
     throw new Error('A race needs a whole number of laps, at least 1')
   }
   const cornerLimits = computeCornerLimits(config.track, config.car)
+  let startingConfig = config
   let state = initialState(config)
   let pending = 0
 
@@ -146,8 +150,14 @@ export function createSimulation(config: SimConfig): Simulation {
       state = { ...state, boxRequest: null }
       return state
     },
+    setStartingTires(compound) {
+      if (state.raceTime > 0) return state
+      startingConfig = { ...config, startingCompound: compound }
+      state = initialState(startingConfig)
+      return state
+    },
     reset() {
-      state = initialState(config)
+      state = initialState(startingConfig)
       pending = 0
       return state
     },
@@ -227,6 +237,7 @@ function drive(
     compound: moved.tires.compound,
     wear: moved.tires.wear,
     includesStop: state.stoppedThisLap,
+    trace,
   }
   const isFastest = state.fastestLap === null || completed.time < state.fastestLap.time
   const newLap: SimState = {
@@ -236,7 +247,7 @@ function drive(
     lastLapTime: completed.time,
     laps: [...state.laps, completed],
     trace: NEW_TRACE,
-    fastestLap: isFastest ? { lap: state.lap, time: completed.time, trace } : state.fastestLap,
+    fastestLap: isFastest ? completed : state.fastestLap,
     stoppedThisLap: false,
     distance: distance - track.length,
   }
@@ -257,6 +268,7 @@ function drive(
   // stop counts towards the lap that follows.
   return {
     ...newLap,
+    trace: [pit.laneTime],
     distance: 0,
     speed: 0,
     tires: freshTires(state.boxRequest),

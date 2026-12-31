@@ -51,5 +51,6 @@ export function useSimulation(config: SimConfig) {
     },
     requestBox: (compound: TireCompound) => setState(sim.requestBox(compound)),
     cancelBox: () => setState(sim.cancelBox()),
+    setStartingTires: (compound: TireCompound) => setState(sim.setStartingTires(compound)),
   }
 }
