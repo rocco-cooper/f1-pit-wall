@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { formatLapTime } from '../format'
 import type { LapRecord } from '../sim'
-import { COMPOUND_NAMES, TireRing } from './compounds'
+import { CompoundCode } from './compounds'
 
 interface LapHistoryProps {
   laps: readonly LapRecord[]
@@ -12,7 +12,7 @@ interface LapHistoryProps {
 /** Completed laps, newest first. Memoised because `laps` only changes once a lap. */
 export const LapHistory = memo(function LapHistory({ laps, fastestLap }: LapHistoryProps) {
   if (laps.length === 0) {
-    return <p className="text-mist">Lap times appear here after the first lap.</p>
+    return <p className="text-mist">No laps on the board yet.</p>
   }
 
   return (
@@ -38,10 +38,7 @@ export const LapHistory = memo(function LapHistory({ laps, fastestLap }: LapHist
               {lap.includesStop && <span className="ml-2 text-sm text-marker">Pit stop</span>}
             </td>
             <td className="py-0.5">
-              <span className="flex items-center gap-2">
-                <TireRing compound={lap.compound} className="size-3.5 border-3" />
-                {COMPOUND_NAMES[lap.compound]}
-              </span>
+              <CompoundCode compound={lap.compound} />
             </td>
             <td className="py-0.5 text-right">{Math.round(lap.wear * 100)}%</td>
           </tr>

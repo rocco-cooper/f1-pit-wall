@@ -10,6 +10,8 @@ export interface RaceStrategy {
 
 export interface RivalSpec {
   readonly name: string
+  /** The plan in a few words, as the pit wall would describe it. */
+  readonly note: string
   readonly strategy: RaceStrategy
 }
 
@@ -17,6 +19,7 @@ export interface RivalSpec {
 export const DEFAULT_RIVALS: readonly RivalSpec[] = [
   {
     name: 'A',
+    note: 'early inters',
     strategy: {
       start: 'medium',
       stops: [
@@ -27,6 +30,7 @@ export const DEFAULT_RIVALS: readonly RivalSpec[] = [
   },
   {
     name: 'B',
+    note: 'soft start',
     strategy: {
       start: 'soft',
       stops: [
@@ -37,6 +41,7 @@ export const DEFAULT_RIVALS: readonly RivalSpec[] = [
   },
   {
     name: 'C',
+    note: 'late inters',
     strategy: {
       start: 'hard',
       stops: [

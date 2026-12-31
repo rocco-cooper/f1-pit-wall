@@ -1,4 +1,4 @@
-# F1 pit wall
+# F1 Pit Wall
 
 A 2D Formula 1 pit wall and strategy simulator. Your car laps one circuit, burning
 fuel and wearing out its tires, and you decide when to pit and what to fit. The
@@ -35,6 +35,33 @@ src/
 The engine uses SI units and a fixed time step, so the same inputs give the same
 result at any frame rate. The UI converts units for display.
 
+## Architecture & design decisions
+
+**The rivals are recordings.** A, B and C each drive a full race through the same
+engine as you when the page loads, and the app replays their laps against yours. I
+didn't run four live cars because nothing they do depends on you, so the result would
+be the same with more work every frame. The recordings also hold the time at every 5 m
+of track, so gaps are real time gaps, not estimates from distance and speed. The catch:
+this stops working once one car can hold up another.
+
+**Wear and temperature are separate penalties that multiply.** A fully worn tire loses
+40% of its grip. A tire outside 85–105 °C loses up to 8% more. Neither changes the
+other directly, but they're linked through speed: less grip means slower corners, which
+put less heat into the tire. That's why slicks go cold in the rain as well as sliding
+around.
+
+**Brake temperature is a gauge, not a mechanic.** Braking heats both the brakes and the
+tires, but brake heat doesn't reach the tires or lengthen a stop. Speed limits are
+worked out once and rescaled by grip, which only works while cornering and braking
+change together. Brake fade would break that, so it needs its own change.
+
+**Left out for now**
+
+- **Traffic and overtaking.** Cars pass through each other. Fixing that means running
+  all four together.
+- **Changing weather.** The shower comes at the same time every race. That makes
+  strategies easy to compare, but it also means one plan always wins.
+
 ## How tires and pit stops work
 
 - Wear runs from 0 (new) to 1 (fully worn) and grows with distance. Compound
@@ -49,9 +76,7 @@ result at any frame rate. The UI converts units for display.
 
 - Braking and cornering heat the tires; braking heats the brakes. Both cool towards
   the air temperature, faster at higher speed.
-- Tires have full grip from 85 to 105 °C and lose up to 8% outside it. New tires
-  start at 70 °C, so an out lap is slightly slower.
-- Brake temperature is only shown; it doesn't affect braking.
+- New tires start at 70 °C, below their window, so an out lap is slightly slower.
 - Fuel burns with distance and its weight slows acceleration. It isn't refilled in
   the pits, and an empty tank doesn't stop the car.
 
@@ -74,10 +99,8 @@ result at any frame rate. The UI converts units for display.
 
 ## Rivals and standings
 
-- Each rival in `DEFAULT_RIVALS` drives your car with a fixed strategy. They don't
-  react to you or to each other, and cars pass through one another.
-- Their races are therefore simulated once, when the page loads, and replayed from
-  the lap recordings. `App.tsx` does this with the same `SimConfig` as your race.
+- Each rival in `DEFAULT_RIVALS` drives your car with a fixed strategy. `App.tsx` runs
+  their races with the same `SimConfig` as yours.
 - A gap is the time since the leader was at the same place on track. When you
   finish, the standings switch to total times, including for cars still driving.
 - Starting tires can be changed until the race begins, and are kept by a reset.

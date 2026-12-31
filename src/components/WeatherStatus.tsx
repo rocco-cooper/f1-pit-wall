@@ -15,10 +15,10 @@ function describeForecast(forecast: Forecast): string {
     case 'dry':
       return 'Dry'
     case 'rain-expected':
-      return `Dry, rain in ${formatCountdown(forecast.seconds)}`
+      return `Rain in ${formatCountdown(forecast.seconds)}`
     case 'raining':
-      return `Raining, ${formatCountdown(forecast.seconds)} left`
+      return `Rain, stops in ${formatCountdown(forecast.seconds)}`
     case 'drying':
-      return 'Drying'
+      return 'Track drying'
   }
 }

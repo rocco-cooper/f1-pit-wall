@@ -2,7 +2,7 @@ import { buildTrack } from '../track'
 
 /** A made-up clockwise layout. The start line is on the bottom straight. */
 export const testCircuit = buildTrack({
-  name: 'Test circuit',
+  name: 'Madera Strip',
   length: 5200,
   controlPoints: [
     { x: 620, y: 520 },

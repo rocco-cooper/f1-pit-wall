@@ -60,7 +60,6 @@ export function App() {
   const { fastestLap, distance, lapTime, raceTime } = state
   const wetness = wetnessAt(shower, raceTime)
   const standings = standingsAt(track, state, RIVALS)
-  const position = standings.findIndex(({ name }) => name === null) + 1
   const rivalPoints = RIVALS.map((rival) => ({
     name: rival.name,
     point: pointAt(track, rivalDistance(track, rival, raceTime)),
@@ -73,7 +72,9 @@ export function App() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="flex items-baseline justify-between gap-4 px-5 pt-4 sm:px-8 sm:pt-6">
-        <h1 className="text-xl font-semibold">Pit wall</h1>
+        <h1 className="text-xl font-semibold">
+          Pit wall <span className="font-normal text-mist">· Car 1</span>
+        </h1>
         <div className="flex gap-6">
           <WeatherStatus forecast={forecastAt(shower, raceTime)} />
           <p className="text-mist max-sm:hidden">
@@ -84,7 +85,7 @@ export function App() {
 
       <main className="grid flex-1 grid-rows-[1fr_auto_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-[1fr_auto]">
         <div className="flex min-w-0 flex-col">
-          <PitStatus state={state} position={position} />
+          <PitStatus state={state} standings={standings} />
           <div className="relative min-h-60 flex-1">
             <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
               <TrackView
@@ -123,7 +124,7 @@ export function App() {
         {/* Beside the map on wide screens, where it scrolls instead of stretching the page. */}
         <section aria-label="Standings and lap history" className="relative lg:col-start-2 lg:row-start-1">
           <div className="px-5 py-4 sm:px-8 lg:absolute lg:inset-0 lg:overflow-y-auto">
-            <Standings standings={standings} />
+            <Standings standings={standings} rivals={DEFAULT_RIVALS} />
             {bestTotal !== null && (
               <p className="mb-3 tabular-nums">
                 Best race{' '}

@@ -65,7 +65,7 @@ export function PitControls({
           : boxing
             ? 'Cancel stop'
             : finalLap
-              ? 'Final lap'
+              ? 'Stay out'
               : 'Box this lap'}
       </Button>
     </div>
