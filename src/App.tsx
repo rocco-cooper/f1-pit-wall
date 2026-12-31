@@ -56,7 +56,7 @@ function createRace(number: number): Race {
   const config = { ...RACE_CONFIG, shower: weather.shower }
   const rivals = DEFAULT_RIVALS.map(({ name, strategy }) => ({
     name,
-    laps: driveStrategy(config, strategy),
+    laps: driveStrategy(config, strategy, weather.rainDue),
   }))
   return { number, config, weather, rivals }
 }

@@ -12,13 +12,21 @@ export function WeatherStatus({ forecast }: { forecast: Forecast }) {
 
 function describeForecast(forecast: Forecast): string {
   switch (forecast.phase) {
-    case 'dry':
-      return 'Dry'
+    case 'no-rain':
+      return 'No rain forecast'
+    case 'rain-risk':
+      return `Rain risk in ${formatCountdownRange(forecast.earliest, forecast.latest)}`
     case 'rain-expected':
       return `Rain in ${formatCountdownRange(forecast.earliest, forecast.latest)}`
-    case 'raining':
-      return `Rain, stops in ${formatCountdownRange(forecast.earliest, forecast.latest)}`
+    case 'missed':
+      return 'Rain missed us'
+    case 'raining': {
+      const left = formatCountdownRange(forecast.earliest, forecast.latest)
+      return `${forecast.light ? 'Light' : 'Heavy'} rain, ${left} left`
+    }
     case 'drying':
       return 'Track drying'
+    case 'dry':
+      return 'Dry'
   }
 }

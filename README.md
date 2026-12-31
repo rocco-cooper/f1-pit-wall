@@ -20,7 +20,7 @@ src/
     car.ts             Car limits, corner and braking speeds, acceleration, fuel
     tires.ts           Compounds, wear and grip
     thermal.ts         Tire and brake heating, cooling and working windows
-    weather.ts         Rain shower, track wetness and forecast
+    weather.ts         Kinds of weather, track wetness and forecast
     ghost.ts           Lap recordings, ghost position and gap
     rivals.ts          Rival strategies, driven in advance
     standings.ts       Race order, gaps to the leader, rival positions
@@ -61,8 +61,8 @@ change together. Brake fade would break that, so it needs its own change.
 
 - **Traffic and overtaking.** Cars pass through each other. Fixing that means running
   all four together.
-- **More kinds of weather.** Every race gets one shower. There are no dry races, light
-  rain or false alarms.
+- **Repeat showers and full wet tires.** It rains at most once a race, and intermediates are
+  the only wet tire.
 
 ## How tires and pit stops work
 
@@ -103,9 +103,12 @@ change together. Brake fade would break that, so it needs its own change.
 
 - Each rival in `DEFAULT_RIVALS` drives your car with a strategy of its own. `App.tsx`
   runs their races with the same `SimConfig` as yours.
-- Their stops follow the rain, not lap numbers: A goes to intermediates about a minute
-  before it, B once it starts and C when the track is soaked. They know the real times,
-  where you only get the forecast.
+- Their stops follow the weather, not lap numbers. A goes to intermediates a lap or so
+  before rain is due, so false alarms catch it out. B goes once it rains, even lightly.
+  C waits for a soaked track, which pays off in light rain and costs time in heavy rain.
+- If they stay on dry tires, they stop once, when the tires reach a set wear.
+- They know exactly when real rain starts and stops, where you only get the forecast.
+  They don't know that a forecast is a false alarm until you do.
 - A gap is the time since the leader was at the same place on track. When you
   finish, the standings switch to total times, including for cars still driving.
 - Starting tires can be changed until the race begins, and are kept by a reset.
@@ -132,19 +135,24 @@ change together. Brake fade would break that, so it needs its own change.
 
 ## Weather
 
-- `createWeather` turns a seed into one shower, starting 3 to 14 minutes in and lasting
-  4 to 7. The UI uses the race number as the seed. A reset keeps the weather,
-  so you can compare strategies.
-- The forecast is a range that always holds the real time and narrows as it gets closer.
-  It's exact for the last 30 seconds.
+- `createWeather` turns a seed into one of four races: heavy rain (50%), light rain (20%),
+  a false alarm (15%) or dry (15%). Rain is due 3 to 14 minutes in and lasts 4 to 7. The
+  UI uses the race number as the seed. A reset keeps the weather, so you can compare
+  strategies.
+- Light rain wets the track to a peak of 30–70%. A switch to intermediates starts to pay
+  off near 50%, sooner in a long shower.
+- The forecast is a range that narrows as the rain gets closer. If the rain comes, the
+  range always holds the real time.
+- Until 45 seconds before, heavy rain, light rain and false alarms all read "Rain risk".
+  Then the forecast is exact, or the rain has missed. Dry races say so from the start.
 - Wetness is worked out from race time alone, so it isn't stored in the state. The
-  track takes 90 s of rain to soak and 4 minutes to dry.
+  track takes 90 s of heavy rain to soak and 4 minutes to dry.
 - Each compound has a dry and a fully wet grip, blended by wetness. Intermediates
   overtake dry tires at roughly 30% (hard) to 50% (soft) wetness.
 
 ## Where the next features go
 
-- **More kinds of weather:** `weather.ts` holds a single `Shower`. The physics only asks
-  for the wetness at a time, but the forecast and `rainStrategy` expect one shower.
+- **Repeat showers:** `weather.ts` holds a single `Shower`. The physics only asks for the
+  wetness at a time, but the forecast and `teamStrategy` expect one shower.
 - **Brake fade:** rescaling limits by grip assumes cornering and braking change
   together, so a brakes-only effect needs `computeCornerLimits` rerun.

@@ -8,7 +8,11 @@ import {
   DRYING_TIME,
   DURATION_RANGE,
   EXACT_FROM,
+  FALSE_ALARM_SHARE,
   forecastAt,
+  HEAVY_SHARE,
+  LIGHT_PEAK_RANGE,
+  LIGHT_SHARE,
   START_RANGE,
   wetnessAt,
   WETTING_TIME,
@@ -17,7 +21,7 @@ import {
 } from './weather'
 
 /** Rain starts around lap 5 and lasts about five laps. */
-const SHOWER: Shower = { start: 300, duration: 360 }
+const SHOWER: Shower = { start: 300, duration: 360, peak: 1 }
 const { start, duration } = SHOWER
 
 const configWith = (startingCompound: TireCompound, shower: Shower | null): SimConfig => ({
@@ -65,9 +69,18 @@ describe('track wetness', () => {
   })
 
   it('never fully soaks the track in a short shower', () => {
-    const short: Shower = { start: 10, duration: WETTING_TIME / 2 }
+    const short: Shower = { start: 10, duration: WETTING_TIME / 2, peak: 1 }
     expect(wetnessAt(short, 10 + WETTING_TIME / 2)).toBeCloseTo(0.5)
     expect(wetnessAt(short, 10 + WETTING_TIME)).toBeLessThan(0.5)
+  })
+
+  it('goes no higher than the peak in light rain, then dries at the usual rate', () => {
+    const light: Shower = { ...SHOWER, peak: 0.5 }
+    expect(wetnessAt(light, start + WETTING_TIME / 4)).toBeCloseTo(0.25)
+    expect(wetnessAt(light, start + WETTING_TIME)).toBe(0.5)
+    expect(wetnessAt(light, end)).toBe(0.5)
+    expect(wetnessAt(light, end + DRYING_TIME / 4)).toBeCloseTo(0.25)
+    expect(wetnessAt(light, end + DRYING_TIME / 2)).toBe(0)
   })
 
   it('is always zero without a shower', () => {
@@ -80,14 +93,16 @@ describe('weather', () => {
 
   it('is the same for the same seed, and different for others', () => {
     expect(createWeather(42)).toEqual(createWeather(42))
-    expect(new Set(seeds.map((seed) => createWeather(seed).shower.start)).size).toBe(seeds.length)
+    expect(new Set(seeds.map((seed) => createWeather(seed).startError.early)).size).toBe(seeds.length)
   })
 
-  it('uses the whole range of start times and lengths, and nothing outside it', () => {
-    const showers = seeds.map((seed) => createWeather(seed).shower)
+  it('uses the whole of each range, and nothing outside it', () => {
+    const all = seeds.map(createWeather)
+    const showers = all.flatMap(({ shower }) => shower ?? [])
     for (const [values, [min, max]] of [
-      [showers.map((s) => s.start), START_RANGE],
+      [all.flatMap(({ rainDue }) => rainDue ?? []), START_RANGE],
       [showers.map((s) => s.duration), DURATION_RANGE],
+      [showers.map((s) => s.peak).filter((peak) => peak < 1), LIGHT_PEAK_RANGE],
     ] as const) {
       const margin = (max - min) * 0.05
       expect(Math.min(...values)).toBeGreaterThanOrEqual(min)
@@ -96,20 +111,37 @@ describe('weather', () => {
       expect(Math.max(...values)).toBeGreaterThan(max - margin)
     }
   })
+
+  it('mixes heavy rain, light rain, false alarms and dry races', () => {
+    const all = Array.from({ length: 5000 }, (_, seed) => createWeather(seed))
+    const share = (matches: (weather: Weather) => boolean) => all.filter(matches).length / all.length
+    expect(share(({ shower }) => shower?.peak === 1)).toBeCloseTo(HEAVY_SHARE, 1)
+    expect(share(({ shower }) => shower !== null && shower.peak < 1)).toBeCloseTo(LIGHT_SHARE, 1)
+    expect(share((w) => w.shower === null && w.rainDue !== null)).toBeCloseTo(FALSE_ALARM_SHARE, 1)
+    for (const { shower, rainDue } of all) if (shower) expect(shower.start).toBe(rainDue)
+  })
+
+  it('keeps the shower of a race shared before there were other kinds', () => {
+    const { shower } = createWeather(482913)
+    expect(shower?.start).toBeCloseTo(204.286, 3)
+    expect(shower?.duration).toBeCloseTo(388.136, 3)
+    expect(shower?.peak).toBe(1)
+  })
 })
 
 describe('forecast', () => {
   const weather: Weather = {
     shower: SHOWER,
+    rainDue: start,
     startError: { early: 0.2, late: 0.4 },
     endError: { early: 0.3, late: 0.1 },
   }
 
   it('gives a range for the rain, then for its end, then reports drying', () => {
-    const before = forecastAt(weather, start - 130)
-    expect(before).toEqual({ phase: 'rain-expected', earliest: 110, latest: 170 })
-    const during = forecastAt(weather, end - 130)
-    expect(during).toEqual({ phase: 'raining', earliest: 100, latest: 140 })
+    const before = forecastAt(weather, start - 145)
+    expect(before).toEqual({ phase: 'rain-risk', earliest: 125, latest: 185 })
+    const during = forecastAt(weather, end - 145)
+    expect(during).toEqual({ phase: 'raining', light: false, earliest: 115, latest: 155 })
     expect(forecastAt(weather, end)).toEqual({ phase: 'drying' })
     expect(forecastAt(weather, end + DRYING_TIME)).toEqual({ phase: 'dry' })
   })
@@ -117,19 +149,38 @@ describe('forecast', () => {
   it('is exact shortly before a change', () => {
     const exact = { earliest: EXACT_FROM, latest: EXACT_FROM }
     expect(forecastAt(weather, start - EXACT_FROM)).toEqual({ phase: 'rain-expected', ...exact })
-    expect(forecastAt(weather, end - EXACT_FROM)).toEqual({ phase: 'raining', ...exact })
+    expect(forecastAt(weather, end - EXACT_FROM)).toEqual({ phase: 'raining', light: false, ...exact })
+  })
+
+  it('looks the same for heavy rain, light rain and a false alarm until it is exact', () => {
+    const light: Weather = { ...weather, shower: { ...SHOWER, peak: 0.4 } }
+    const falseAlarm: Weather = { ...weather, shower: null }
+    for (let now = 0; now < start - EXACT_FROM; now++) {
+      expect(forecastAt(light, now)).toEqual(forecastAt(weather, now))
+      expect(forecastAt(falseAlarm, now)).toEqual(forecastAt(weather, now))
+    }
+    expect(forecastAt(falseAlarm, start - EXACT_FROM)).toEqual({ phase: 'missed' })
+    expect(forecastAt(falseAlarm, start + 1000)).toEqual({ phase: 'missed' })
+    expect(forecastAt(light, start - 1)).toEqual(forecastAt(weather, start - 1))
+    expect(forecastAt(light, start)).toMatchObject({ phase: 'raining', light: true })
+  })
+
+  it('never mentions rain in a dry race', () => {
+    const dry: Weather = { ...weather, shower: null, rainDue: null }
+    for (const now of [0, start, end]) expect(forecastAt(dry, now)).toEqual({ phase: 'no-rain' })
   })
 
   it('always contains the real time, and never widens', () => {
-    for (let seed = 0; seed < 20; seed++) {
+    for (let seed = 0; seed < 30; seed++) {
       const random = createWeather(seed)
+      if (random.shower === null) continue
       const rainStart = random.shower.start
       const rainEnd = rainStart + random.shower.duration
       let previous = { phase: '', from: 0, to: Infinity }
       for (let now = 0; now < rainEnd; now++) {
         const forecast = forecastAt(random, now)
         if (!('earliest' in forecast)) throw new Error('Expected a time range')
-        const { phase } = forecast
+        const phase = forecast.phase === 'raining' ? 'raining' : 'before'
         const from = now + forecast.earliest
         const to = now + forecast.latest
         const real = phase === 'raining' ? rainEnd : rainStart
@@ -168,6 +219,17 @@ describe('strategy', () => {
   it('rewards stopping for intermediates in the shower', () => {
     const stayOut = raceTime('hard', {}, SHOWER)
     expect(raceTime('hard', switchToInters, SHOWER)).toBeLessThan(stayOut - 10)
+  })
+
+  it('only rewards it in light rain if the track gets wet enough', () => {
+    const gain = (peak: number) => {
+      const shower = { ...SHOWER, peak }
+      // Softs need a stop anyway, as any tires do in a full race.
+      const stayOut = raceTime('soft', { 7: 'hard' }, shower)
+      return stayOut - raceTime('soft', { 5: 'inter', 10: 'hard' }, shower)
+    }
+    expect(gain(LIGHT_PEAK_RANGE[0])).toBeLessThan(0)
+    expect(gain(LIGHT_PEAK_RANGE[1])).toBeGreaterThan(0)
   })
 
   it('makes the same stops a loss in a dry race', () => {
