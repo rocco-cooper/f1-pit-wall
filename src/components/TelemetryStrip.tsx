@@ -18,7 +18,8 @@ interface TelemetryStripProps {
 export function TelemetryStrip({ state, raceLaps, gap, wetness }: TelemetryStripProps) {
   const { lap, lapTime, lastLapTime, speed, fuel, tires, brakeTemp } = state
   return (
-    <div className="flex flex-col gap-3 sm:gap-4">
+    // Tires come first on small screens, where the second row can be off the bottom.
+    <div className="flex flex-col gap-3 max-lg:flex-col-reverse sm:gap-4">
       <dl className={ROW}>
         <Reading label="Lap" unit={`/ ${raceLaps}`} width="min-w-[calc(2ch+2.5rem)]">
           {lap}

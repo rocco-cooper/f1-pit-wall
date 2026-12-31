@@ -10,7 +10,7 @@ interface StandingsProps {
 
 export function Standings({ standings, rivals }: StandingsProps) {
   return (
-    <table className="mb-4 w-full text-left tabular-nums">
+    <table className="w-full text-left tabular-nums">
       <caption className="sr-only">Standings, with gaps to the leader</caption>
       <thead className="sr-only">
         <tr>

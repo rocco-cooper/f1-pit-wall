@@ -24,7 +24,7 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 
 **The engine (`src/sim/`) is pure TypeScript**: no React and no browser APIs. `tsconfig.sim.json` type-checks it without DOM types, so a browser API there fails the build. The UI imports only from `src/sim/index.ts`.
 
-**State flow:** `createSimulation(config)` in `simulation.ts` holds one immutable `SimState` and replaces it on every step. `useSimulation` calls `advance()` once per animation frame and puts the returned state in React. `App.tsx` creates each race (random weather seed, `SimConfig`, rivals) and passes state down to the components.
+**State flow:** `createSimulation(config)` in `simulation.ts` holds one immutable `SimState` and replaces it on every step. `useSimulation` calls `advance()` once per animation frame and puts the returned state in React. `App.tsx` creates each race (weather seeded by the race number in the URL, `SimConfig`, rivals) and passes state down to the components.
 
 **Fixed step:** physics always advances by `FIXED_STEP` (1/240 s), so results don't depend on frame rate. Playback speed only multiplies the time passed to `advance()`; never change the step for it.
 

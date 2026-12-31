@@ -1,14 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Controls } from './components/Controls'
 import { LapHistory } from './components/LapHistory'
 import { PitControls } from './components/PitControls'
 import { PitStatus } from './components/PitStatus'
+import { RaceLink } from './components/RaceLink'
 import { Standings } from './components/Standings'
 import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
 import { formatLapTime } from './format'
 import { useSimulation } from './hooks/useSimulation'
+import { linkToRace, randomRace, readRace } from './raceLink'
 import {
   createWeather,
   DEFAULT_CAR,
@@ -39,24 +41,28 @@ const RACE_CONFIG: Omit<SimConfig, 'shower'> = {
 }
 
 interface Race {
+  /** Identifies the race in a link, and seeds its weather. */
+  number: number
   config: SimConfig
   weather: Weather
   rivals: readonly RivalRace[]
 }
 
-/** Random weather, and the rivals' races in it, driven in advance. */
-function createRace(): Race {
-  const weather = createWeather(Math.floor(Math.random() * 2 ** 32))
+/** A race's weather, and the rivals' races in it, driven in advance. */
+function createRace(number: number): Race {
+  const weather = createWeather(number)
   const config = { ...RACE_CONFIG, shower: weather.shower }
   const rivals = DEFAULT_RIVALS.map(({ name, strategy }) => ({
     name,
     laps: driveStrategy(config, strategy),
   }))
-  return { config, weather, rivals }
+  return { number, config, weather, rivals }
 }
 
 export function App() {
-  const [{ config, weather, rivals }, setRace] = useState(createRace)
+  const [{ number, config, weather, rivals }, setRace] = useState(() =>
+    createRace(readRace(window.location.search) ?? randomRace()),
+  )
   const {
     state,
     running,
@@ -84,8 +90,13 @@ export function App() {
   const gap =
     fastestLap && !state.finished ? gapToGhost(fastestLap, track, distance, lapTime) : null
 
+  // Keeps the address a link to this race.
+  useEffect(() => {
+    window.history.replaceState(null, '', linkToRace(window.location.href, number))
+  }, [number])
+
   const startNewRace = () => {
-    const race = createRace()
+    const race = createRace(randomRace())
     setRace(race)
     newRace(race.config)
   }
@@ -104,10 +115,12 @@ export function App() {
         </div>
       </header>
 
-      <main className="grid flex-1 grid-rows-[1fr_auto_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-[1fr_auto]">
+      {/* Below lg, the standings and controls come before the readouts, so that the
+          race order and the pit button fit on one phone screen. */}
+      <main className="grid flex-1 grid-rows-[1fr_auto_auto_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-[1fr_auto]">
         <div className="flex min-w-0 flex-col">
           <PitStatus state={state} standings={standings} />
-          <div className="relative min-h-60 flex-1">
+          <div className="relative min-h-40 flex-1 sm:min-h-60">
             <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
               <TrackView
                 track={track}
@@ -121,7 +134,7 @@ export function App() {
             </div>
           </div>
         </div>
-        <div className="flex flex-col gap-6 bg-board px-5 py-6 sm:px-8 lg:col-span-2">
+        <div className="flex flex-col gap-6 bg-board px-5 py-6 max-lg:order-1 max-lg:flex-col-reverse sm:px-8 lg:col-span-2">
           <TelemetryStrip state={state} raceLaps={raceLaps} gap={gap} wetness={wetness} />
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <PitControls
@@ -144,16 +157,21 @@ export function App() {
           </div>
         </div>
         {/* Beside the map on wide screens, where it scrolls instead of stretching the page. */}
-        <section aria-label="Standings and lap history" className="relative lg:col-start-2 lg:row-start-1">
-          <div className="px-5 py-4 sm:px-8 lg:absolute lg:inset-0 lg:overflow-y-auto">
-            <Standings standings={standings} rivals={DEFAULT_RIVALS} />
-            {bestTotal !== null && (
-              <p className="mb-3 tabular-nums">
-                Best race{' '}
-                <span className="font-semibold text-fastest">{formatLapTime(bestTotal)}</span>
-              </p>
-            )}
-            <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />
+        <section aria-label="Standings and lap history" className="relative max-lg:contents lg:col-start-2 lg:row-start-1">
+          <div className="max-lg:contents lg:px-8 lg:py-4 lg:absolute lg:inset-0 lg:overflow-y-auto">
+            <div className="mb-4 max-lg:px-5 max-sm:mb-2 sm:max-lg:px-8">
+              <Standings standings={standings} rivals={DEFAULT_RIVALS} />
+            </div>
+            <div className="max-lg:order-2 max-lg:px-5 max-lg:py-4 sm:max-lg:px-8">
+              <RaceLink key={number} race={number} />
+              {bestTotal !== null && (
+                <p className="mb-3 tabular-nums">
+                  Best race{' '}
+                  <span className="font-semibold text-fastest">{formatLapTime(bestTotal)}</span>
+                </p>
+              )}
+              <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />
+            </div>
           </div>
         </section>
       </main>

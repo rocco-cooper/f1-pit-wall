@@ -29,6 +29,7 @@ src/
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
+  raceLink.ts          Reads and writes the race number in the page address
   components/          Track map, telemetry strip, lap history, pit and playback controls
 ```
 
@@ -108,6 +109,14 @@ change together. Brake fade would break that, so it needs its own change.
   finish, the standings switch to total times, including for cars still driving.
 - Starting tires can be changed until the race begins, and are kept by a reset.
 
+## Sharing a race
+
+- Every race has a number, which seeds its weather. The page address always holds it
+  (`?race=482913`), so the link gives anyone the same shower, forecast and rivals.
+- Refreshing restarts the same race. A missing or invalid number gives a random one.
+- The link holds nothing about your own race. Changing the car, tires or rivals changes
+  the times in old links, but not their weather.
+
 ## Ghost lap
 
 - The fastest lap of the run replays on the map as a hollow purple dot, starting
@@ -119,7 +128,7 @@ change together. Brake fade would break that, so it needs its own change.
 ## Weather
 
 - `createWeather` turns a seed into one shower, starting 3 to 14 minutes in and lasting
-  4 to 7. The UI picks the seed at random for each new race. A reset keeps the weather,
+  4 to 7. The UI uses the race number as the seed. A reset keeps the weather,
   so you can compare strategies.
 - The forecast is a range that always holds the real time and narrows as it gets closer.
   It's exact for the last 30 seconds.
