@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Challenge } from './components/Challenge'
 import { Controls } from './components/Controls'
+import { CornerSpeeds } from './components/CornerSpeeds'
 import { Debrief } from './components/Debrief'
 import { GapChart } from './components/GapChart'
 import { LapHistory } from './components/LapHistory'
@@ -12,7 +13,7 @@ import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackMap } from './components/TrackMap'
 import { TrackPicker } from './components/TrackPicker'
 import { WeatherStatus } from './components/WeatherStatus'
-import { readShowCorners, saveShowCorners } from './cornerNames'
+import { CORNER_NAMES, readShowCorners, saveShowCorners } from './cornerNames'
 import { formatLapTime } from './format'
 import { useBestPlan } from './hooks/useBestPlan'
 import { useSimulation } from './hooks/useSimulation'
@@ -114,6 +115,7 @@ export function App() {
   } = useSimulation(config)
   const [mapStyle, setMapStyle] = useState(readMapStyle)
   const [showCorners, setShowCorners] = useState(readShowCorners)
+  const corners = CORNER_NAMES[circuit.id]
   const best = useBestPlan(config, state.finished)
   const { track, shower, raceLaps } = config
   const { fastestLap, distance, lapTime, raceTime } = state
@@ -230,7 +232,7 @@ export function App() {
         </div>
         {/* Beside the map on wide screens, where it scrolls instead of stretching the page. */}
         <section aria-label="Standings and lap history" className="relative max-lg:contents lg:col-start-2 lg:row-start-1">
-          <div className="max-lg:contents lg:px-8 lg:py-4 lg:absolute lg:inset-0 lg:overflow-y-auto">
+          <div className="max-lg:contents lg:px-8 lg:py-4 lg:absolute lg:inset-0 lg:overflow-y-auto lg:[scrollbar-gutter:stable]">
             <div className="mb-4 max-lg:px-5 max-sm:mb-2 sm:max-lg:px-8">
               <Standings standings={standings} rivals={rivals} />
               {target !== null && (
@@ -252,6 +254,15 @@ export function App() {
                   Best race{' '}
                   <span className="font-semibold text-fastest">{formatLapTime(totalTime(bestLaps))}</span>
                 </p>
+              )}
+              {corners && (
+                <CornerSpeeds
+                  track={track}
+                  corners={corners}
+                  state={state}
+                  raceLaps={raceLaps}
+                  shower={shower}
+                />
               )}
               <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />
             </div>

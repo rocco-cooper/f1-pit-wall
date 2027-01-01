@@ -42,6 +42,7 @@ src/
   challenge.ts         Compares a finished race with the time to beat
   mapStyle.ts          Remembers the chosen map style
   cornerNames.ts       Lists the named corners, and remembers whether to show them
+  cornerSpeeds.ts      Works out speeds and time lost in the named corners
   mapImages.ts         Places the satellite and terrain images, and credits them
   maps/                The images, and where they come from
   mapLayout.ts         Sizes the road and cars to suit each track's map
@@ -124,6 +125,17 @@ change together. Brake fade would break that, so it needs its own change.
 - **To add one:** put it in `CORNER_NAMES` in `cornerNames.ts`, with the coordinates of a point
   from the circuit's trace and which way its name should sit. Check that it's clear of the road and
   other names on a phone.
+
+### Corner speeds
+
+- At Monaco and Spa, a panel above the lap history shows how fast you took each named corner, and
+  the time lost there to your fastest lap. It updates once you're 75 m past the corner.
+- The speed is the slowest within 75 m of the corner, and the time is over the same 150 m. Time
+  lost further down the next straight isn't included. Speeds are averages over 5 m, so they read up
+  to 2 km/h high.
+- There's a bar for each lap, blue if the track was wet there. Its height includes tire wear too.
+- It's all worked out from the times in each lap's `trace`, so the engine knows nothing about it.
+  Corners added to `CORNER_NAMES` appear in the panel.
 
 ## How tires and pit stops work
 
