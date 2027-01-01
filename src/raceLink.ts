@@ -1,4 +1,5 @@
 import { toMs } from './format'
+import type { Stint, TireCompound } from './sim'
 
 /** Race numbers run from 0 up to this, so they have at most six digits. */
 const RACE_COUNT = 1_000_000
@@ -6,6 +7,18 @@ const RACE_COUNT = 1_000_000
 const PARAM = 'race'
 /** A time to beat, in seconds. */
 const TARGET_PARAM = 'beat'
+/** The tire plan of a car to race, such as M5-I6-M9. */
+const PLAN_PARAM = 'plan'
+
+const COMPOUND_CODES: Record<TireCompound, string> = {
+  soft: 'S',
+  medium: 'M',
+  hard: 'H',
+  inter: 'I',
+}
+const COMPOUNDS_BY_CODE = new Map(
+  Object.entries(COMPOUND_CODES).map(([compound, code]) => [code, compound as TireCompound]),
+)
 
 /** Picks a race at random. Its number is the seed for the weather. */
 export function randomRace(): number {
@@ -25,11 +38,40 @@ export function readTarget(search: string): number | null {
   return /^\d{1,6}(\.\d{1,3})?$/.test(value) && Number(value) > 0 ? Number(value) : null
 }
 
-/** The same URL, pointing at the given race, with a time to beat if there is one. */
-export function linkToRace(href: string, race: number, target: number | null = null): string {
+/** The tire plan in a URL's query, or null without one for a valid race of `raceLaps`. */
+export function readPlan(search: string, raceLaps: number): readonly Stint[] | null {
+  const value = new URLSearchParams(search).get(PLAN_PARAM)
+  if (readRace(search) === null || value === null) return null
+  const plan: Stint[] = []
+  for (const code of value.split('-')) {
+    const compound = COMPOUNDS_BY_CODE.get(code[0])
+    if (compound === undefined || !/^[1-9]\d?$/.test(code.slice(1))) return null
+    plan.push({ compound, laps: Number(code.slice(1)) })
+  }
+  return plan.reduce((total, { laps }) => total + laps, 0) === raceLaps ? plan : null
+}
+
+/** What a link can challenge its reader with. A plan gives the time too, so it's used if both are set. */
+export interface LinkChallenge {
+  /** A time to beat, in seconds. */
+  readonly target?: number | null
+  /** The tire plan of a car to race. */
+  readonly plan?: readonly Stint[] | null
+}
+
+/** The same URL, pointing at the given race, with a challenge if there is one. */
+export function linkToRace(
+  href: string,
+  race: number,
+  { target = null, plan = null }: LinkChallenge = {},
+): string {
   const url = new URL(href)
   url.searchParams.set(PARAM, String(race))
-  if (target === null) url.searchParams.delete(TARGET_PARAM)
-  else url.searchParams.set(TARGET_PARAM, (toMs(target) / 1000).toFixed(3))
+  url.searchParams.delete(TARGET_PARAM)
+  url.searchParams.delete(PLAN_PARAM)
+  if (plan !== null) {
+    const codes = plan.map(({ compound, laps }) => COMPOUND_CODES[compound] + laps)
+    url.searchParams.set(PLAN_PARAM, codes.join('-'))
+  } else if (target !== null) url.searchParams.set(TARGET_PARAM, (toMs(target) / 1000).toFixed(3))
   return url.href
 }

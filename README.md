@@ -32,7 +32,7 @@ src/
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
-  raceLink.ts          Reads and writes the race number and time to beat in the address
+  raceLink.ts          Reads and writes the race number, tire plan and time to beat in the address
   challenge.ts         Compares a finished race with the time to beat
   components/          Track map, telemetry strip, lap history, pit and playback controls
 ```
@@ -133,12 +133,17 @@ change together. Brake fade would break that, so it needs its own change.
 - Every race has a number, which seeds its weather. The page address always holds it
   (`?race=482913`), so the link gives anyone the same shower, forecast and rivals.
 - Refreshing restarts the same race. A missing or invalid number gives a random one.
-- After a finish, the copied link also holds your best total for that race
-  (`&beat=1623.837`, in seconds). Whoever opens it sees it as the time to beat, and whether
-  they beat it. It's kept through a reset or refresh, and dropped by a new race.
-- The time is all it holds about your race, not your name or strategy. Anyone can edit it.
-- Changing the car, tires or rivals changes what times are possible in old links, but not
-  their weather.
+- After a finish, the copied link also holds the tire plan of your best attempt
+  (`&plan=M5-I6-M9`: mediums for 5 laps, inters for 6, mediums for 9). Whoever opens it races
+  your car as F, with its total as the time to beat. F is kept through a reset or refresh, and
+  dropped by a new race.
+- `planStrategy` drives the plan through the same engine, which repeats your race exactly. So
+  the link needs no lap times, and nobody can make up a time.
+- The link gives away your strategy, but not your name. Plans with unknown tires, or laps that
+  don't add up to the race distance, are ignored.
+- Older links hold only a time (`&beat=1623.837`, in seconds). They still work, without a car.
+- Changing the car or tires changes F's time along with what you can reach. Times in older
+  links stay as they were. The weather never changes.
 
 ## Ghost lap
 

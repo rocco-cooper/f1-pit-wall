@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { createSimulation, totalTime, type SimConfig, type TireCompound } from '../sim'
+import { createSimulation, totalTime, type LapRecord, type SimConfig, type TireCompound } from '../sim'
 
 /** Longest gap to simulate in one frame, so a backgrounded tab doesn't jump ahead. */
 const MAX_FRAME_SECONDS = 0.1
@@ -15,8 +15,8 @@ export function useSimulation(config: SimConfig) {
   const [sim, setSim] = useState(() => createSimulation(config))
   const [state, setState] = useState(sim.getState)
   const [running, setRunning] = useState(false)
-  /** Lowest total time for this race, in seconds. Kept through resets, but not a new race. */
-  const [bestTotal, setBestTotal] = useState<number | null>(null)
+  /** The laps of the quickest attempt at this race. Kept through resets, but not a new race. */
+  const [bestLaps, setBestLaps] = useState<readonly LapRecord[] | null>(null)
   const [playbackSpeed, setPlaybackSpeed] = useState<PlaybackSpeed>(1)
 
   useEffect(() => {
@@ -28,8 +28,9 @@ export function useSimulation(config: SimConfig) {
         const next = sim.advance(elapsed * playbackSpeed)
         setState(next)
         if (next.finished) {
-          const total = totalTime(next.laps)
-          setBestTotal((best) => (best === null ? total : Math.min(best, total)))
+          setBestLaps((best) =>
+            best === null || totalTime(next.laps) < totalTime(best) ? next.laps : best,
+          )
           setRunning(false)
           return
         }
@@ -43,7 +44,7 @@ export function useSimulation(config: SimConfig) {
   return {
     state,
     running,
-    bestTotal,
+    bestLaps,
     playbackSpeed,
     setPlaybackSpeed,
     play: () => setRunning(true),
@@ -57,7 +58,7 @@ export function useSimulation(config: SimConfig) {
       setRunning(false)
       setSim(next)
       setState(next.getState())
-      setBestTotal(null)
+      setBestLaps(null)
     },
     requestBox: (compound: TireCompound) => setState(sim.requestBox(compound)),
     cancelBox: () => setState(sim.cancelBox()),

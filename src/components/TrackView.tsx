@@ -13,7 +13,8 @@ interface TrackViewProps {
   car: Vec2
   /** The fastest lap being replayed, or null before there is one. */
   ghost: Vec2 | null
-  rivals: readonly { name: string; point: Vec2 }[]
+  /** A friend's car has its own colour. */
+  rivals: readonly { name: string; point: Vec2; isFriend: boolean }[]
   /** A stop is queued for the end of this lap. */
   boxing: boolean
   inPits: boolean
@@ -39,9 +40,13 @@ export function TrackView({ track, car, ghost, rivals, boxing, inPits, wetness }
           className="fill-dusk stroke-fastest"
         />
       )}
-      {rivals.map(({ name, point }) => (
+      {rivals.map(({ name, point, isFriend }) => (
         <g key={name} transform={`translate(${point.x} ${point.y})`}>
-          <circle r={RIVAL_RADIUS} strokeWidth={6} className="fill-chalk stroke-board" />
+          <circle
+            r={RIVAL_RADIUS}
+            strokeWidth={6}
+            className={`stroke-board ${isFriend ? 'fill-friend' : 'fill-chalk'}`}
+          />
           <text
             y={10}
             textAnchor="middle"

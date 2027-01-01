@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { linkToRace, randomRace, readRace, readTarget } from './raceLink'
+import { linkToRace, randomRace, readPlan, readRace, readTarget } from './raceLink'
+import type { Stint } from './sim'
 
 const PAGE = 'https://example.com/f1-pit-wall/'
 
@@ -26,13 +27,42 @@ test('random races can be linked to', () => {
 })
 
 test('a link can carry a time to beat', () => {
-  const url = new URL(linkToRace(PAGE, 482913, 1623.8379))
+  const url = new URL(linkToRace(PAGE, 482913, { target: 1623.8379 }))
   expect(url.search).toBe('?race=482913&beat=1623.837')
   expect(readTarget(url.search)).toBe(1623.837)
 })
 
-test('a link without a time drops the old one', () => {
+test('a link without a time or plan drops the old one', () => {
   expect(linkToRace(`${PAGE}?race=1&beat=99.000`, 2)).toBe(`${PAGE}?race=2`)
+  expect(linkToRace(`${PAGE}?race=1&plan=M20`, 2)).toBe(`${PAGE}?race=2`)
+})
+
+const PLAN: readonly Stint[] = [
+  { compound: 'soft', laps: 3 },
+  { compound: 'inter', laps: 6 },
+  { compound: 'medium', laps: 1 },
+  { compound: 'hard', laps: 10 },
+]
+
+test('a link can carry a tire plan', () => {
+  const url = new URL(linkToRace(PAGE, 100, { plan: PLAN }))
+  expect(url.search).toBe('?race=100&plan=S3-I6-M1-H10')
+  expect(readPlan(url.search, 20)).toEqual(PLAN)
+})
+
+test('a plan replaces a time to beat, and the other way round', () => {
+  expect(linkToRace(`${PAGE}?race=1&beat=99.000`, 1, { plan: [{ compound: 'hard', laps: 20 }] })).toBe(
+    `${PAGE}?race=1&plan=H20`,
+  )
+  expect(linkToRace(`${PAGE}?race=1&plan=H20`, 1, { target: 99 })).toBe(`${PAGE}?race=1&beat=99.000`)
+})
+
+test('invalid plans, and plans without a race, are ignored', () => {
+  const invalid = ['', 'M', '20', 'X20', 'm20', 'M19', 'M21', 'M10-M11', 'M0-H20', 'M10-', 'M10--H10', 'M10,H10', 'M-5-H25', 'M1.5']
+  for (const plan of invalid) expect(readPlan(`?race=7&plan=${plan}`, 20), plan).toBeNull()
+  expect(readPlan('?race=7', 20)).toBeNull()
+  expect(readPlan('?plan=M20', 20)).toBeNull()
+  expect(readPlan('?race=abc&plan=M20', 20)).toBeNull()
 })
 
 test('invalid times, and times without a race, are ignored', () => {

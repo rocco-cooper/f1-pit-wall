@@ -1,11 +1,11 @@
 import { formatGap } from '../format'
-import type { RivalSpec, Standing } from '../sim'
+import type { Standing } from '../sim'
 import { CompoundCode } from './compounds'
 
 /** Every car in race order, with its tires and the gap to the leader. */
 interface StandingsProps {
   standings: readonly Standing[]
-  rivals: readonly RivalSpec[]
+  rivals: readonly { name: string; note: string }[]
 }
 
 export function Standings({ standings, rivals }: StandingsProps) {

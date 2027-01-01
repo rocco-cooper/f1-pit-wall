@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CAR } from './car'
-import { stintsOf } from './result'
-import { DEFAULT_RIVALS, driveStrategy } from './rivals'
-import { DEFAULT_PIT, type SimConfig } from './simulation'
+import { stintsOf, type Stint } from './result'
+import { DEFAULT_RIVALS, driveStrategy, planStrategy } from './rivals'
+import { createSimulation, DEFAULT_PIT, type SimConfig } from './simulation'
 import { testCircuit } from './tracks/testCircuit'
 import type { Shower } from './weather'
 
@@ -61,5 +61,49 @@ describe('rivals', () => {
     expect(a).toBe('M5 I1 H14')
     expect(b).not.toMatch(/I/)
     expect(c).toBe('H14 S6')
+  })
+})
+
+describe('a replayed plan', () => {
+  /** Drives a plan as the app does: uneven frames at 20x, with each stop called early in the lap. */
+  function play(config: SimConfig, plan: readonly Stint[]) {
+    const sim = createSimulation(config)
+    let state = sim.setStartingTires(plan[0].compound)
+    let next = 1
+    let stopLap = plan[0].laps
+    for (let frame = 0; !state.finished; frame++) {
+      if (next < plan.length && state.lap === stopLap) {
+        sim.requestBox(plan[next].compound)
+        stopLap += plan[next].laps
+        next++
+      }
+      state = sim.advance(0.14 + 0.26 * ((frame * 37) % 101) / 101)
+    }
+    return state.laps
+  }
+
+  const shower = { start: 300, duration: 360, peak: 1 }
+  const plans: Record<string, Stint[]> = {
+    'through rain': [
+      { compound: 'medium', laps: 5 },
+      { compound: 'inter', laps: 6 },
+      { compound: 'medium', laps: 9 },
+    ],
+    'with a stop for the same tires': [
+      { compound: 'hard', laps: 10 },
+      { compound: 'hard', laps: 10 },
+    ],
+    'with a stop before the final lap': [
+      { compound: 'medium', laps: 19 },
+      { compound: 'soft', laps: 1 },
+    ],
+    'without a stop': [{ compound: 'hard', laps: 20 }],
+  }
+
+  it.each(Object.entries(plans))('repeats a race %s exactly', (_, plan) => {
+    const config = configWith(shower)
+    const played = play(config, plan)
+    expect(stintsOf(played)).toEqual(plan)
+    expect(driveStrategy(config, planStrategy(plan))).toEqual(played)
   })
 })

@@ -1,7 +1,7 @@
 export { DEFAULT_CAR, type CarSpec } from './car'
 export { biggestSwing, timeLost, wetLaps, type Swing, type TimeLost } from './debrief'
 export { gapToGhost, ghostDistance, type GhostLap } from './ghost'
-export { DEFAULT_RIVALS, driveStrategy, type RaceStrategy, type RivalSpec } from './rivals'
+export { DEFAULT_RIVALS, driveStrategy, planStrategy, type RaceStrategy, type RivalSpec } from './rivals'
 export { stintsOf, totalTime, type Stint } from './result'
 export {
   createSimulation,

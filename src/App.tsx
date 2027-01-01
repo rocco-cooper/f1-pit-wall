@@ -12,7 +12,7 @@ import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
 import { formatLapTime } from './format'
 import { useSimulation } from './hooks/useSimulation'
-import { linkToRace, randomRace, readRace, readTarget } from './raceLink'
+import { linkToRace, randomRace, readPlan, readRace, readTarget, type LinkChallenge } from './raceLink'
 import {
   createWeather,
   DEFAULT_CAR,
@@ -22,14 +22,17 @@ import {
   forecastAt,
   gapToGhost,
   ghostDistance,
+  planStrategy,
   pointAt,
   rivalDistance,
   standingsAt,
+  stintsOf,
   testCircuit,
   totalTime,
   wetnessAt,
   type RivalRace,
   type SimConfig,
+  type Stint,
   type Weather,
 } from './sim'
 
@@ -43,35 +46,57 @@ const RACE_CONFIG: Omit<SimConfig, 'shower'> = {
   raceLaps: 20,
 }
 
+/** The car that comes with a friend's link. */
+const FRIEND = { name: 'F', note: 'friend’s car' }
+
+interface Rival extends RivalRace {
+  /** Its plan in a few words, or whose car it is. */
+  note: string
+}
+
 interface Race {
   /** Identifies the race in a link, and seeds its weather. */
   number: number
   config: SimConfig
   weather: Weather
-  rivals: readonly RivalRace[]
+  rivals: readonly Rival[]
+  /** The tire plan of the friend's car, or null without one. */
+  plan: readonly Stint[] | null
+  /** The time to beat in seconds, or null without one. */
+  target: number | null
 }
 
-/** A race's weather, and the rivals' races in it, driven in advance. */
-function createRace(number: number): Race {
+/** A race's weather, and the rivals' races in it, driven in advance. A friend's car is one of them. */
+function createRace(number: number, { plan = null, target = null }: LinkChallenge = {}): Race {
   const weather = createWeather(number)
   const config = { ...RACE_CONFIG, shower: weather.shower }
-  const rivals = DEFAULT_RIVALS.map(({ name, strategy }) => ({
+  const rivals: Rival[] = DEFAULT_RIVALS.map(({ name, note, strategy }) => ({
     name,
+    note,
     laps: driveStrategy(config, strategy, weather.rainDue),
   }))
-  return { number, config, weather, rivals }
+  if (plan === null) return { number, config, weather, rivals, plan, target }
+
+  const laps = driveStrategy(config, planStrategy(plan))
+  rivals.push({ ...FRIEND, laps })
+  return { number, config, weather, rivals, plan, target: totalTime(laps) }
+}
+
+/** The race in the page's address, or a random one. */
+function openRace(): Race {
+  const { search } = window.location
+  return createRace(readRace(search) ?? randomRace(), {
+    plan: readPlan(search, RACE_CONFIG.raceLaps),
+    target: readTarget(search),
+  })
 }
 
 export function App() {
-  const [{ number, config, weather, rivals }, setRace] = useState(() =>
-    createRace(readRace(window.location.search) ?? randomRace()),
-  )
-  /** The time that came with the link, in seconds. A new race has none. */
-  const [target, setTarget] = useState(() => readTarget(window.location.search))
+  const [{ number, config, weather, rivals, plan, target }, setRace] = useState(openRace)
   const {
     state,
     running,
-    bestTotal,
+    bestLaps,
     playbackSpeed,
     setPlaybackSpeed,
     play,
@@ -89,21 +114,21 @@ export function App() {
   const rivalPoints = rivals.map((rival) => ({
     name: rival.name,
     point: pointAt(track, rivalDistance(track, rival, raceTime)),
+    isFriend: rival.name === FRIEND.name,
   }))
   const ghost = fastestLap && pointAt(track, ghostDistance(fastestLap, track, lapTime))
   // The car is back on the line once finished, so there is no gap left to measure.
   const gap =
     fastestLap && !state.finished ? gapToGhost(fastestLap, track, distance, lapTime) : null
 
-  // Keeps the address a link to this race, and the time to beat through a refresh.
+  // Keeps the address a link to this race, and the challenge through a refresh.
   useEffect(() => {
-    window.history.replaceState(null, '', linkToRace(window.location.href, number, target))
-  }, [number, target])
+    window.history.replaceState(null, '', linkToRace(window.location.href, number, { plan, target }))
+  }, [number, plan, target])
 
   const startNewRace = () => {
     const race = createRace(randomRace())
     setRace(race)
-    setTarget(null)
     newRace(race.config)
   }
 
@@ -176,17 +201,17 @@ export function App() {
         <section aria-label="Standings and lap history" className="relative max-lg:contents lg:col-start-2 lg:row-start-1">
           <div className="max-lg:contents lg:px-8 lg:py-4 lg:absolute lg:inset-0 lg:overflow-y-auto">
             <div className="mb-4 max-lg:px-5 max-sm:mb-2 sm:max-lg:px-8">
-              <Standings standings={standings} rivals={DEFAULT_RIVALS} />
+              <Standings standings={standings} rivals={rivals} />
               {target !== null && (
                 <Challenge target={target} time={state.finished ? totalTime(state.laps) : null} />
               )}
             </div>
             <div className="max-lg:order-2 max-lg:px-5 max-lg:py-4 sm:max-lg:px-8">
-              <RaceLink key={number} race={number} bestTotal={bestTotal} />
-              {bestTotal !== null && (
+              <RaceLink key={number} race={number} bestPlan={bestLaps && stintsOf(bestLaps)} />
+              {bestLaps !== null && (
                 <p className="mb-3 tabular-nums">
                   Best race{' '}
-                  <span className="font-semibold text-fastest">{formatLapTime(bestTotal)}</span>
+                  <span className="font-semibold text-fastest">{formatLapTime(totalTime(bestLaps))}</span>
                 </p>
               )}
               <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />

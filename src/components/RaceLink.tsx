@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { linkToRace } from '../raceLink'
+import type { Stint } from '../sim'
 
 
 /** Seconds before the button offers to copy again. */
@@ -8,18 +9,21 @@ const MESSAGE_SECONDS = 3
 
 interface RaceLinkProps {
   race: number
-  /** The best total for this race in seconds, or null before one is finished. */
-  bestTotal: number | null
+  /** The tire plan of the best attempt at this race, or null before one is finished. */
+  bestPlan: readonly Stint[] | null
 }
 
 /**
  * The race number, and a button that copies a link to it. After a finish the link
- * carries the best time; before that, it's the page's address.
+ * carries the best attempt's plan, so others can race that car; before that, it's the page's
+ * address.
  */
-export function RaceLink({ race, bestTotal }: RaceLinkProps) {
+export function RaceLink({ race, bestPlan }: RaceLinkProps) {
   const [result, setResult] = useState<'idle' | 'copied' | 'failed'>('idle')
   const link = () =>
-    bestTotal === null ? window.location.href : linkToRace(window.location.href, race, bestTotal)
+    bestPlan === null
+      ? window.location.href
+      : linkToRace(window.location.href, race, { plan: bestPlan })
 
   useEffect(() => {
     // A failed copy leaves the link on screen, to be copied by hand.
@@ -49,9 +53,9 @@ export function RaceLink({ race, bestTotal }: RaceLinkProps) {
         <span aria-live="polite">
           {result === 'copied'
             ? 'Copied'
-            : bestTotal === null
+            : bestPlan === null
               ? 'Copy link'
-              : 'Copy link with your time'}
+              : 'Copy link to race your car'}
         </span>
       </button>
       {result === 'failed' && (

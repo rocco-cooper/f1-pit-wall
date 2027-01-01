@@ -1,3 +1,4 @@
+import type { Stint } from './result'
 import { createSimulation, type LapRecord, type SimConfig, type SimState } from './simulation'
 import type { TireCompound } from './tires'
 import { isRuledOut, wetnessAt, WETTING_TIME } from './weather'
@@ -77,6 +78,17 @@ export function teamStrategy(plan: TeamPlan): RaceStrategy {
       return tires.wear >= plan.wearLimit && lapsLeft >= MIN_LAPS_LEFT_WORN ? dryTires : null
     },
   }
+}
+
+/** Follows a finished race's stints, whatever the weather. Repeats that race exactly. */
+export function planStrategy(plan: readonly Stint[]): RaceStrategy {
+  const stops = new Map<number, TireCompound>()
+  let lastLap = 0
+  plan.forEach(({ compound, laps }, i) => {
+    if (i > 0) stops.set(lastLap, compound)
+    lastLap += laps
+  })
+  return { start: plan[0].compound, stopFor: ({ lap }) => stops.get(lap) ?? null }
 }
 
 export const DEFAULT_RIVALS: readonly RivalSpec[] = [
