@@ -4,6 +4,8 @@ A 2D Formula 1 pit wall and strategy simulator. Your car laps one circuit, burni
 fuel and wearing out its tires, and you decide when to pit and what to fit. The
 race is 20 laps against three rivals with strategies of their own.
 
+![Race debrief after a rainy race](docs/screenshot.png)
+
 ```sh
 npm install
 npm run dev      # start the app
