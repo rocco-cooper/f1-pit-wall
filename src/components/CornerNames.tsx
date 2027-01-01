@@ -1,0 +1,62 @@
+import { memo, useLayoutEffect, useRef, useState } from 'react'
+import type { CornerName } from '../cornerNames'
+import { fromLatLng, type Track } from '../sim'
+
+/** Pixels between the road and a name. */
+const GAP = 7
+
+interface CornerNamesProps {
+  track: Track
+  corners: readonly CornerName[]
+  /** Metres from the middle of the road to its outside. */
+  roadside: number
+}
+
+/** Names beside the track, for use in its SVG. Their size is in pixels, so they're readable on a small map. */
+export const CornerNames = memo(function CornerNames({ track, corners, roadside }: CornerNamesProps) {
+  const group = useRef<SVGGElement>(null)
+  /** Pixels per metre, or null before it's measured. */
+  const [scale, setScale] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    const svg = group.current?.ownerSVGElement
+    if (!svg) return
+    const measure = () => {
+      const { width, height } = svg.getBoundingClientRect()
+      const box = svg.viewBox.baseVal
+      const next = Math.min(width / box.width, height / box.height)
+      setScale(next > 0 ? next : null)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [track])
+
+  return (
+    <g ref={group}>
+      {scale !== null &&
+        corners.map(({ name, place, towards }) => {
+          const point = fromLatLng(track, place)
+          if (point === null) return null
+          const reach = roadside * scale + GAP
+          return (
+            <text
+              key={name}
+              transform={`translate(${point.x} ${point.y}) scale(${1 / scale})`}
+              x={towards.x * reach}
+              y={towards.y * reach}
+              dy="0.35em"
+              textAnchor={towards.x < 0 ? 'end' : 'start'}
+              fontSize={12}
+              strokeWidth={3}
+              strokeLinejoin="round"
+              className="fill-chalk stroke-board font-semibold [paint-order:stroke]"
+            >
+              {name}
+            </text>
+          )
+        })}
+    </g>
+  )
+})

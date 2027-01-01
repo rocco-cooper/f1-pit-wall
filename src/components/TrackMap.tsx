@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { CORNER_NAMES } from '../cornerNames'
 import { useImage } from '../hooks/useImage'
 import { imageArea, MAP_IMAGES, type MapImage } from '../mapImages'
 import { MAP_STYLES, type MapStyle } from '../mapStyle'
@@ -11,15 +12,25 @@ const STYLE_NAMES: Record<MapStyle, string> = {
   terrain: 'Terrain',
 }
 
-interface TrackMapProps extends Omit<TrackViewProps, 'background'> {
+interface TrackMapProps extends Omit<TrackViewProps, 'background' | 'corners'> {
   circuitId: CircuitId
   mapStyle: MapStyle
   onMapStyleChange: (style: MapStyle) => void
+  showCorners: boolean
+  onShowCornersChange: (show: boolean) => void
 }
 
-/** The track, over an image of the real place if one is chosen. Needs a positioned parent, with room below for a line of text. */
-export function TrackMap({ circuitId, mapStyle, onMapStyleChange, ...view }: TrackMapProps) {
+/** The track, with corner names and an image of the real place if chosen. Needs a positioned parent, with room below for a line of text. */
+export function TrackMap({
+  circuitId,
+  mapStyle,
+  onMapStyleChange,
+  showCorners,
+  onShowCornersChange,
+  ...view
+}: TrackMapProps) {
   const { track } = view
+  const corners = CORNER_NAMES[circuitId] ?? null
   const images = MAP_IMAGES[circuitId]
   const image = (mapStyle !== 'night' && images?.[mapStyle]) || null
   const { status, retry } = useImage(image?.src ?? null)
@@ -30,7 +41,7 @@ export function TrackMap({ circuitId, mapStyle, onMapStyleChange, ...view }: Tra
 
   return (
     <>
-      <TrackView {...view} background={background} />
+      <TrackView {...view} background={background} corners={showCorners ? corners : null} />
       {images && (
         // The top left corner is clear of the track at both Monaco and Spa.
         <select
@@ -48,6 +59,18 @@ export function TrackMap({ circuitId, mapStyle, onMapStyleChange, ...view }: Tra
             </option>
           ))}
         </select>
+      )}
+      {corners && (
+        // So is the bottom left.
+        <label className="absolute bottom-1 left-1 flex cursor-pointer items-center gap-1 rounded-sm border border-edge bg-board px-1 py-0.5 text-chalk hover:border-chalk">
+          <input
+            type="checkbox"
+            checked={showCorners}
+            onChange={(event) => onShowCornersChange(event.target.checked)}
+            className="cursor-pointer accent-chalk"
+          />
+          Corners
+        </label>
       )}
       {image && (
         <p role="status" className="absolute inset-x-0 top-full pt-0.5 text-xs whitespace-nowrap text-mist">

@@ -41,6 +41,7 @@ src/
   raceLink.ts          Reads and writes the race number, track, tire plan and time to beat in the address
   challenge.ts         Compares a finished race with the time to beat
   mapStyle.ts          Remembers the chosen map style
+  cornerNames.ts       Lists the named corners, and remembers whether to show them
   mapImages.ts         Places the satellite and terrain images, and credits them
   maps/                The images, and where they come from
   mapLayout.ts         Sizes the road and cars to suit each track's map
@@ -114,6 +115,15 @@ change together. Brake fade would break that, so it needs its own change.
 - **To add one:** list it in `MAP_IMAGES` with the coordinates of its corners. `imageArea` puts it
   in place. It should be in Web Mercator with north up, and cover the whole map.
 - Monaco's terrain includes buildings, where Spa's is bare ground.
+
+### Corner names
+
+- Sainte-Dévote, La Source and Eau Rouge are named on the map, in every style. The Corners
+  checkbox hides them, and your choice is remembered on your device.
+- They stay the same size on any screen, and cars drive over them.
+- **To add one:** put it in `CORNER_NAMES` in `cornerNames.ts`, with the coordinates of a point
+  from the circuit's trace and which way its name should sit. Check that it's clear of the road and
+  other names on a phone.
 
 ## How tires and pit stops work
 

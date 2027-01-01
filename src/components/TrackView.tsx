@@ -1,7 +1,9 @@
 import { memo, useMemo } from 'react'
+import type { CornerName } from '../cornerNames'
 import { mapLayout, type MapLayout } from '../mapLayout'
 import type { ImageArea } from '../mapImages'
 import { pointAt, type Track, type Vec2 } from '../sim'
+import { CornerNames } from './CornerNames'
 
 /** Multiplied by the size in the map's layout to get metres. */
 const CAR_RADIUS = 27
@@ -24,6 +26,8 @@ export interface TrackViewProps {
   wetness: number
   /** An image to draw under the track, or null for the plain map. Redraws the circuit if it's a new object. */
   background: Background | null
+  /** The corners to name, or null for none. */
+  corners: readonly CornerName[] | null
 }
 
 interface Background extends ImageArea {
@@ -39,6 +43,7 @@ export function TrackView({
   inPits,
   wetness,
   background,
+  corners,
 }: TrackViewProps) {
   const layout = useMemo(() => mapLayout(track), [track])
   const { size, viewBox } = layout
@@ -56,6 +61,9 @@ export function TrackView({
         wetness={Math.round(wetness * 50) / 50}
         background={background}
       />
+      {corners && (
+        <CornerNames track={track} corners={corners} roadside={(layout.edge * CASING) / 2} />
+      )}
       {ghost && (
         <circle
           cx={ghost.x}

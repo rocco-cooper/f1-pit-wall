@@ -12,6 +12,7 @@ import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackMap } from './components/TrackMap'
 import { TrackPicker } from './components/TrackPicker'
 import { WeatherStatus } from './components/WeatherStatus'
+import { readShowCorners, saveShowCorners } from './cornerNames'
 import { formatLapTime } from './format'
 import { useBestPlan } from './hooks/useBestPlan'
 import { useSimulation } from './hooks/useSimulation'
@@ -112,6 +113,7 @@ export function App() {
     setStartingTires,
   } = useSimulation(config)
   const [mapStyle, setMapStyle] = useState(readMapStyle)
+  const [showCorners, setShowCorners] = useState(readShowCorners)
   const best = useBestPlan(config, state.finished)
   const { track, shower, raceLaps } = config
   const { fastestLap, distance, lapTime, raceTime } = state
@@ -140,6 +142,11 @@ export function App() {
   const changeMapStyle = (style: MapStyle) => {
     setMapStyle(style)
     saveMapStyle(style)
+  }
+
+  const changeShowCorners = (show: boolean) => {
+    setShowCorners(show)
+    saveShowCorners(show)
   }
   // The same race number brings the same weather, so tracks can be compared.
   const picker = <TrackPicker circuit={circuit} onChange={(next) => start(createRace(number, next))} />
@@ -173,6 +180,8 @@ export function App() {
                   circuitId={circuit.id}
                   mapStyle={mapStyle}
                   onMapStyleChange={changeMapStyle}
+                  showCorners={showCorners}
+                  onShowCornersChange={changeShowCorners}
                   track={track}
                   car={pointAt(track, distance)}
                   ghost={ghost}
