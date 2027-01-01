@@ -44,3 +44,24 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 
 - The engine uses SI units (metres, m/s, seconds, kg) with temperatures in °C. The UI converts for display and stays metric (`src/format.ts`).
 - Colours are theme tokens in `src/index.css`.
+
+## Workflow & Reporting
+
+Work in numbered slices. `git log` shows the latest one (`Slice 13: race debrief`).
+
+**"Propose Slice N":** present the plan, then wait for approval before editing code.
+
+**"Build it as proposed":** implement the slice, then run the tests and the build. List any changes from the proposal, and end with:
+
+> Say "start the dev server" to try it, or "commit it as Slice N and push" to put it live.
+
+**"Commit it as Slice N and push":** commit as `Slice N: short description`, push to `main`, and wait for the GitHub Pages deployment to succeed. Then reply with:
+
+- "Slice N is live at https://rocco-cooper.github.io/f1-pit-wall/."
+- Bullets for:
+  - **Commit:** hash, `main`, and test count.
+  - **Deployment:** status from the run log, and whether the live site matches the local build.
+- A quick way to test the new feature: a specific race number and strategy.
+- 2–3 short ideas for Slice N+1, with a top pick marked.
+
+If the deployment fails, say so and show the error instead of reporting the slice as live.
