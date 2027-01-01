@@ -46,6 +46,13 @@ export function toLatLng({ geo }: Track, { x, y }: Vec2): LatLng | null {
   }
 }
 
+/** Where a real place is on a track's map, or null for a track that isn't real. */
+export function fromLatLng({ geo }: Track, { lat, lng }: LatLng): Vec2 | null {
+  if (geo === null) return null
+  const { x, y } = toMetres(geo.origin, [lng, lat])
+  return { x: x * geo.scale, y: y * geo.scale }
+}
+
 /** Metres east (x) and south (y) of `origin`. Treats the Earth as flat, which a circuit is small enough for. */
 function toMetres(origin: LatLng, [lng, lat]: LngLat): Vec2 {
   return {

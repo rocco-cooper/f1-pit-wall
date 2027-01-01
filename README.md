@@ -34,11 +34,15 @@ src/
     tracks/            Circuit layouts, and each one's pit stops, tire wear and race length
     index.ts           Public API; the UI imports only from here
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
+  hooks/useImage       Loads a map image before it's shown
   hooks/useBestPlan    Runs the search in a worker once a race is finished
   bestPlan.worker.ts   The worker
   bestPlanText.ts      Says how far off the fastest plan a race was
   raceLink.ts          Reads and writes the race number, track, tire plan and time to beat in the address
   challenge.ts         Compares a finished race with the time to beat
+  mapStyle.ts          Remembers the chosen map style
+  mapImages.ts         Places the satellite and terrain images, and credits them
+  maps/                The images, and where they come from
   mapLayout.ts         Sizes the road and cars to suit each track's map
   gapScale.ts          Scale and label positions of the gap chart
   components/          Track map, telemetry strip, lap history, debrief, gap chart and controls
@@ -96,6 +100,20 @@ change together. Brake fade would break that, so it needs its own change.
 - Hills don't affect the cars.
 - **To add one:** put its coordinates and wear in a file in `tracks/`, then add it to `CIRCUITS`. Its ID
   goes into links, so don't change it later.
+
+## Map styles
+
+- Monaco and Spa can be drawn over a satellite or terrain image. Night, the plain map, is the
+  default. Madera is made up, so it only has that.
+- The style is remembered on your device and isn't part of a race link.
+- The images are in `src/maps/`, already darkened so that the cars stand out. I didn't use a live
+  map service: the map doesn't move or zoom, and this needs no key, sends nothing to third parties
+  and can't be switched off. An image only downloads once its style is chosen.
+- If one fails to load, the plain map stays. Once loaded, it gets a credit below the map, because
+  the licenses ask for it. Sources, licenses and edits are in `src/maps/CREDITS.md`.
+- **To add one:** list it in `MAP_IMAGES` with the coordinates of its corners. `imageArea` puts it
+  in place. It should be in Web Mercator with north up, and cover the whole map.
+- Monaco's terrain includes buildings, where Spa's is bare ground.
 
 ## How tires and pit stops work
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeCornerLimits, DEFAULT_CAR } from '../car'
-import { toLatLng } from '../geo'
+import { fromLatLng, toLatLng } from '../geo'
 import { totalTime } from '../result'
 import { DEFAULT_RIVALS, driveStrategy } from '../rivals'
 import { createSimulation, FIXED_STEP, type SimConfig, type SimState } from '../simulation'
@@ -53,6 +53,7 @@ it('gives Madera the race it always had, and no place on Earth', () => {
     wear: { soft: 1, medium: 1, hard: 1, inter: 1 },
   })
   expect(toLatLng(track, track.points[0])).toBeNull()
+  expect(fromLatLng(track, { lat: 0, lng: 0 })).toBeNull()
 })
 
 describe.each([
@@ -94,6 +95,13 @@ describe.each([
     }
     const line = toLatLng(track, track.points[0])!
     expect(distanceTo([[start.lng, start.lat]], [line.lng, line.lat])).toBeLessThan(10)
+  })
+
+  it('leads from the map to real places and back', () => {
+    for (const point of track.points) {
+      const back = fromLatLng(track, toLatLng(track, point)!)!
+      expect(Math.hypot(back.x - point.x, back.y - point.y)).toBeLessThan(0.001)
+    }
   })
 
   it('has no corner tighter than a real hairpin', () => {

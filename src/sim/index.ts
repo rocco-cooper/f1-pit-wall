@@ -1,7 +1,7 @@
 export { bestPlan } from './bestPlan'
 export { DEFAULT_CAR, type CarSpec } from './car'
 export { biggestSwing, gapsByLap, timeLost, wetLaps, type Swing, type TimeLost } from './debrief'
-export { toLatLng, type LatLng } from './geo'
+export { fromLatLng, toLatLng, type LatLng } from './geo'
 export { gapToGhost, ghostDistance, type GhostLap } from './ghost'
 export { DEFAULT_RIVALS, driveStrategy, planStrategy, type RaceStrategy, type RivalSpec } from './rivals'
 export { stintsOf, totalTime, type Stint } from './result'

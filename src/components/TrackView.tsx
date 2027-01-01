@@ -1,12 +1,16 @@
 import { memo, useMemo } from 'react'
 import { mapLayout, type MapLayout } from '../mapLayout'
+import type { ImageArea } from '../mapImages'
 import { pointAt, type Track, type Vec2 } from '../sim'
 
 /** Multiplied by the size in the map's layout to get metres. */
 const CAR_RADIUS = 27
 const RIVAL_RADIUS = 21
 
-interface TrackViewProps {
+/** Width of the dark outline that keeps the road clear of an image, as a multiple of its edges. */
+const CASING = 1.5
+
+export interface TrackViewProps {
   track: Track
   car: Vec2
   /** The fastest lap being replayed, or null before there is one. */
@@ -18,9 +22,24 @@ interface TrackViewProps {
   inPits: boolean
   /** Track wetness from 0 to 1. */
   wetness: number
+  /** An image to draw under the track, or null for the plain map. Redraws the circuit if it's a new object. */
+  background: Background | null
 }
 
-export function TrackView({ track, car, ghost, rivals, boxing, inPits, wetness }: TrackViewProps) {
+interface Background extends ImageArea {
+  src: string
+}
+
+export function TrackView({
+  track,
+  car,
+  ghost,
+  rivals,
+  boxing,
+  inPits,
+  wetness,
+  background,
+}: TrackViewProps) {
   const layout = useMemo(() => mapLayout(track), [track])
   const { size, viewBox } = layout
   return (
@@ -30,7 +49,13 @@ export function TrackView({ track, car, ghost, rivals, boxing, inPits, wetness }
       role="img"
       aria-label={`Map of ${track.name} showing the position of each car`}
     >
-      <Circuit track={track} layout={layout} boxing={boxing} wetness={Math.round(wetness * 50) / 50} />
+      <Circuit
+        track={track}
+        layout={layout}
+        boxing={boxing}
+        wetness={Math.round(wetness * 50) / 50}
+        background={background}
+      />
       {ghost && (
         <circle
           cx={ghost.x}
@@ -83,14 +108,38 @@ interface CircuitProps {
   boxing: boolean
   /** Rounded by the caller, so a wetting track doesn't redraw every frame. */
   wetness: number
+  background: Background | null
 }
 
 /** Everything but the cars. Memoised so only they re-render each frame. */
-const Circuit = memo(function Circuit({ track, layout, boxing, wetness }: CircuitProps) {
+const Circuit = memo(function Circuit({
+  track,
+  layout,
+  boxing,
+  wetness,
+  background,
+}: CircuitProps) {
   const outline = `M${track.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`
   return (
     <g fill="none" strokeLinejoin="round">
-      <path d={outline} strokeWidth={layout.edge} className="stroke-edge" />
+      {background && (
+        <>
+          <image
+            href={background.src}
+            x={background.x}
+            y={background.y}
+            width={background.width}
+            height={background.height}
+            preserveAspectRatio="none"
+          />
+          <path d={outline} strokeWidth={layout.edge * CASING} className="stroke-board/75" />
+        </>
+      )}
+      <path
+        d={outline}
+        strokeWidth={layout.edge}
+        className={background ? 'stroke-chalk' : 'stroke-edge'}
+      />
       <path d={outline} strokeWidth={layout.road} className="stroke-asphalt" />
       {wetness > 0 && (
         <path d={outline} strokeWidth={layout.road} strokeOpacity={wetness} className="stroke-water" />

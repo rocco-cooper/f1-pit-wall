@@ -9,12 +9,13 @@ import { PitStatus } from './components/PitStatus'
 import { RaceLink } from './components/RaceLink'
 import { Standings } from './components/Standings'
 import { TelemetryStrip } from './components/TelemetryStrip'
+import { TrackMap } from './components/TrackMap'
 import { TrackPicker } from './components/TrackPicker'
-import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
 import { formatLapTime } from './format'
 import { useBestPlan } from './hooks/useBestPlan'
 import { useSimulation } from './hooks/useSimulation'
+import { readMapStyle, saveMapStyle, type MapStyle } from './mapStyle'
 import { linkToRace, randomRace, readLink, type LinkChallenge } from './raceLink'
 import {
   createWeather,
@@ -110,6 +111,7 @@ export function App() {
     cancelBox,
     setStartingTires,
   } = useSimulation(config)
+  const [mapStyle, setMapStyle] = useState(readMapStyle)
   const best = useBestPlan(config, state.finished)
   const { track, shower, raceLaps } = config
   const { fastestLap, distance, lapTime, raceTime } = state
@@ -134,6 +136,10 @@ export function App() {
   const start = (race: Race) => {
     setRace(race)
     newRace(race.config)
+  }
+  const changeMapStyle = (style: MapStyle) => {
+    setMapStyle(style)
+    saveMapStyle(style)
   }
   // The same race number brings the same weather, so tracks can be compared.
   const picker = <TrackPicker circuit={circuit} onChange={(next) => start(createRace(number, next))} />
@@ -163,7 +169,10 @@ export function App() {
               {state.finished ? (
                 <GapChart laps={state.laps} rivals={rivals} shower={shower} />
               ) : (
-                <TrackView
+                <TrackMap
+                  circuitId={circuit.id}
+                  mapStyle={mapStyle}
+                  onMapStyleChange={changeMapStyle}
                   track={track}
                   car={pointAt(track, distance)}
                   ghost={ghost}
