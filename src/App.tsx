@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Challenge } from './components/Challenge'
 import { Controls } from './components/Controls'
 import { Debrief } from './components/Debrief'
+import { GapChart } from './components/GapChart'
 import { LapHistory } from './components/LapHistory'
 import { PitControls } from './components/PitControls'
 import { PitStatus } from './components/PitStatus'
@@ -151,17 +152,22 @@ export function App() {
       <main className="grid flex-1 grid-rows-[1fr_auto_auto_auto] lg:grid-cols-[1fr_24rem] lg:grid-rows-[1fr_auto]">
         <div className="flex min-w-0 flex-col">
           <PitStatus state={state} standings={standings} />
-          <div className="relative min-h-40 flex-1 sm:min-h-60">
+          {/* Once finished, every car is parked on the line, so the map makes way for the gaps. */}
+          <div className={`relative flex-1 sm:min-h-60 ${state.finished ? 'min-h-57' : 'min-h-40'}`}>
             <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
-              <TrackView
-                track={track}
-                car={pointAt(track, distance)}
-                ghost={ghost}
-                rivals={rivalPoints}
-                boxing={state.boxRequest !== null}
-                inPits={state.pitTimeLeft > 0}
-                wetness={wetness}
-              />
+              {state.finished ? (
+                <GapChart laps={state.laps} rivals={rivals} shower={shower} />
+              ) : (
+                <TrackView
+                  track={track}
+                  car={pointAt(track, distance)}
+                  ghost={ghost}
+                  rivals={rivalPoints}
+                  boxing={state.boxRequest !== null}
+                  inPits={state.pitTimeLeft > 0}
+                  wetness={wetness}
+                />
+              )}
             </div>
           </div>
         </div>

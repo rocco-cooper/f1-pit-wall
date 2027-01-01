@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CAR } from './car'
-import { biggestSwing, timeLost, wetLaps } from './debrief'
-import { totalTime } from './result'
-import { DEFAULT_RIVALS, driveStrategy } from './rivals'
-import { DEFAULT_PIT, type LapRecord, type SimConfig } from './simulation'
+import { biggestSwing, gapsByLap, timeLost, wetLaps } from './debrief'
+import { totalTime, type Stint } from './result'
+import { DEFAULT_RIVALS, driveStrategy, planStrategy } from './rivals'
+import { createSimulation, DEFAULT_PIT, FIXED_STEP, type LapRecord, type SimConfig } from './simulation'
+import { standingsAt } from './standings'
 import type { TireCompound } from './tires'
 import { testCircuit } from './tracks/testCircuit'
 import { createWeather } from './weather'
@@ -122,5 +123,82 @@ describe('a real race', () => {
     const swing = biggestSwing(mine, theirs, DEFAULT_PIT.laneTime, 'loss')
     expect(swing).toMatchObject({ firstLap: 5, lastLap: 8, tires: { mine: 'medium', theirs: 'inter' } })
     expect(swing?.seconds).toBeCloseTo(33.6, 1)
+  })
+})
+
+describe('gaps by lap', () => {
+  it('add up, and are positive behind the other car', () => {
+    expect(gapsByLap(laps([81, 80, 77]), laps([80, 80, 80]))).toEqual([1, 1, -2])
+  })
+
+  it('jump on the lap after a stop, which includes its time', () => {
+    expect(gapsByLap(laps([80, 80, 80], [2]), laps([80, 80, 80], [3]))).toEqual([0, LANE, 0])
+  })
+
+  const configFor = (race: number): SimConfig => ({
+    track: testCircuit,
+    car: DEFAULT_CAR,
+    pit: DEFAULT_PIT,
+    startingCompound: 'medium',
+    startingFuel: 100,
+    raceLaps: 20,
+    shower: createWeather(race).shower,
+  })
+  const FRIEND: Stint[] = [
+    { compound: 'medium', laps: 5 },
+    { compound: 'inter', laps: 6 },
+    { compound: 'medium', laps: 9 },
+  ]
+  const MINE: Stint[] = [
+    { compound: 'medium', laps: 7 },
+    { compound: 'inter', laps: 6 },
+    { compound: 'medium', laps: 7 },
+  ]
+  const othersIn = (race: number) =>
+    [...DEFAULT_RIVALS.map(({ strategy }) => strategy), planStrategy(FRIEND)].map((strategy) =>
+      driveStrategy(configFor(race), strategy, createWeather(race).rainDue),
+    )
+
+  it.each([
+    ['wet', 100],
+    ['dry', 104],
+  ])('end on the total time lost in a %s race', (_, race) => {
+    const config = configFor(race)
+    const mine = driveStrategy(config, planStrategy(MINE))
+    const wet = wetLaps(mine, config.shower)
+    for (const theirs of othersIn(race)) {
+      const gaps = gapsByLap(mine, theirs)
+      expect(gaps).toHaveLength(20)
+      expect(gaps[19]).toBeCloseTo(timeLost(mine, theirs, wet, DEFAULT_PIT.laneTime).total, 9)
+    }
+  })
+
+  it('match the live standings as the later car reaches the line', () => {
+    const config = configFor(100)
+    const mine = driveStrategy(config, planStrategy(MINE))
+    for (const theirs of othersIn(100)) {
+      const gaps = gapsByLap(mine, theirs)
+      const sim = createSimulation(config)
+      gaps.slice(0, -1).forEach((gap, i) => {
+        // Just before the line. Past it, the standings count a stop that the gap has on the next lap.
+        const later = Math.max(totalTime(mine.slice(0, i + 1)), totalTime(theirs.slice(0, i + 1)))
+        let state = sim.getState()
+        while (state.raceTime + 2 * FIXED_STEP < later) {
+          const stop = MINE[0].laps === state.lap ? 1 : MINE[0].laps + MINE[1].laps === state.lap ? 2 : 0
+          if (stop > 0 && state.boxRequest === null) sim.requestBox(MINE[stop].compound)
+          state = sim.advance(FIXED_STEP)
+        }
+        const [first, second] = standingsAt(testCircuit, state, [{ name: 'X', laps: theirs }])
+        expect(Math.abs(second.gap - first.gap - Math.abs(gap))).toBeLessThan(0.02)
+        // Where the cars are level, either may be listed first.
+        if (Math.abs(gap) > 0.02) expect(second.name === null).toBe(gap > 0)
+      })
+    }
+  })
+
+  it('are zero on every lap against the same plan', () => {
+    const config = configFor(100)
+    const drive = () => driveStrategy(config, planStrategy(MINE))
+    expect(gapsByLap(drive(), drive())).toEqual(Array(20).fill(0))
   })
 })

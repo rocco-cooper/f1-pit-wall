@@ -54,6 +54,15 @@ export function timeLost(
   return lost
 }
 
+/**
+ * Seconds behind another car at the end of each lap, negative when ahead. A stop counts
+ * towards the lap after it.
+ */
+export function gapsByLap(mine: readonly LapRecord[], theirs: readonly LapRecord[]): number[] {
+  let gap = 0
+  return mine.map(({ time }, i) => (gap += time - theirs[i].time))
+}
+
 /** The biggest loss to another car, or the biggest gain on it. Null if there was none. */
 export function biggestSwing(
   mine: readonly LapRecord[],

@@ -34,7 +34,8 @@ src/
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
   raceLink.ts          Reads and writes the race number, tire plan and time to beat in the address
   challenge.ts         Compares a finished race with the time to beat
-  components/          Track map, telemetry strip, lap history, pit and playback controls
+  gapScale.ts          Scale and label positions of the gap chart
+  components/          Track map, telemetry strip, lap history, debrief, gap chart and controls
 ```
 
 The engine uses SI units and a fixed time step, so the same inputs give the same
@@ -113,6 +114,10 @@ change together. Brake fade would break that, so it needs its own change.
   between wet and dry is approximate.
 - The line below picks the costliest run of up to four laps against the winner, or the best
   one against second place if you won. It leaves out time in the pit lane.
+- A chart of the gap to each rival replaces the map, where every car is parked by then. You are
+  the line at zero, and a rival above it is ahead of you. Each line ends on its total.
+- It has one point per lap, taken as each car completes it. Stops are left in, so the gap jumps
+  by 20 s on the lap after one. Hover, tap or use the arrow keys to read a lap's gaps.
 
 ## Rivals and standings
 
