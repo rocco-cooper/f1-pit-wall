@@ -1,14 +1,18 @@
 import type { ReactNode } from 'react'
+import { describeBest } from '../bestPlanText'
 import { formatGap } from '../format'
+import type { BestPlan } from '../hooks/useBestPlan'
 import {
   biggestSwing,
   stintsOf,
   timeLost,
+  totalTime,
   wetLaps,
   type LapRecord,
   type RivalRace,
   type Shower,
   type Standing,
+  type TimeLost,
   type TireCompound,
 } from '../sim'
 import { COMPOUND_NAMES } from './compounds'
@@ -20,6 +24,11 @@ const STINT_COLORS: Record<TireCompound, string> = {
   inter: 'bg-inter',
 }
 
+const SEARCH_STATUS = {
+  searching: 'Finding the fastest plan…',
+  failed: 'Couldn’t work out the fastest plan.',
+}
+
 interface DebriefProps {
   laps: readonly LapRecord[]
   standings: readonly Standing[]
@@ -27,19 +36,26 @@ interface DebriefProps {
   shower: Shower | null
   /** Seconds a stop takes in the pit lane. */
   laneTime: number
+  /** The fastest race possible, or how the search for it is going. */
+  best: BestPlan
+  /** Whether the best plan knew something about the weather that the player didn't. */
+  hindsight: boolean
 }
 
-/** After the finish: every car's stints, and where time was lost or gained against each rival. */
-export function Debrief({ laps, standings, rivals, shower, laneTime }: DebriefProps) {
+/** After the finish: every car's stints, and where time was lost or gained against each of them. */
+export function Debrief({ laps, standings, rivals, shower, laneTime, best, hindsight }: DebriefProps) {
   const wet = wetLaps(laps, shower)
   const lapsOf = (name: string | null) =>
     rivals.find((rival) => rival.name === name)?.laps ?? laps
+  const found = typeof best === 'string' ? null : best
+  // The search should never be beaten, but if it is, the player's race is the best one known.
+  const bestLaps = found && totalTime(laps) < totalTime(found) ? laps : found
 
   return (
     <section aria-label="Race debrief" className="tabular-nums">
       <table className="w-full text-right">
         <caption className="sr-only">
-          Tires used, and seconds lost to each rival. Negative times were gained.
+          Tires used, and seconds lost to the fastest plan and each rival. Negative times were gained.
         </caption>
         <thead className="text-sm text-mist">
           <tr>
@@ -51,41 +67,77 @@ export function Debrief({ laps, standings, rivals, shower, laneTime }: DebriefPr
             <th className="pl-2 font-normal">Total</th>
           </tr>
         </thead>
+        <Row
+          name="Best"
+          color="text-fastest"
+          laps={bestLaps}
+          wet={wet}
+          lost={bestLaps && timeLost(laps, bestLaps, wet, laneTime)}
+        />
         {standings.map(({ name }) => {
           const theirs = lapsOf(name)
-          const lost = name === null ? null : timeLost(laps, theirs, wet, laneTime)
           return (
-            <tbody key={name}>
-              {/* Phones don't have room for the stints beside the times. */}
-              <tr className="sm:hidden">
-                <td colSpan={5} className="pt-2">
-                  <Stints laps={theirs} wet={wet} />
-                </td>
-              </tr>
-              <tr className={name === null ? 'font-semibold text-marker' : ''}>
-                <th scope="row" className="sm:w-16 text-left font-[inherit]">
-                  {name ?? 'You'}
-                </th>
-                <td className="w-1/2 max-sm:hidden">
-                  <Stints laps={theirs} wet={wet} />
-                </td>
-                {lost ? (
-                  <>
-                    <Time seconds={lost.pits} />
-                    <Time seconds={lost.wet} />
-                    <Time seconds={lost.dry} />
-                    <Time seconds={lost.total} bold />
-                  </>
-                ) : (
-                  <td colSpan={4} />
-                )}
-              </tr>
-            </tbody>
+            <Row
+              key={name}
+              name={name ?? 'You'}
+              color={name === null ? 'font-semibold text-marker' : ''}
+              laps={theirs}
+              wet={wet}
+              lost={name === null ? null : timeLost(laps, theirs, wet, laneTime)}
+            />
           )
         })}
       </table>
+      {/* Two lines on phones from the start, so that the result doesn't move what's below. */}
+      <p aria-live="polite" className="mt-2 max-sm:min-h-[2lh]">
+        {typeof best === 'string'
+          ? SEARCH_STATUS[best]
+          : describeBest(totalTime(laps), totalTime(best), hindsight)}
+      </p>
       <Summary laps={laps} standings={standings} lapsOf={lapsOf} laneTime={laneTime} />
     </section>
+  )
+}
+
+interface RowProps {
+  name: string
+  color: string
+  /** Null while they're not known. */
+  laps: readonly LapRecord[] | null
+  wet: readonly boolean[]
+  /** Time lost to this car, or null without any to show. */
+  lost: TimeLost | null
+}
+
+/** One car's stints, and the time lost to it. */
+function Row({ name, color, laps, wet, lost }: RowProps) {
+  return (
+    <tbody>
+      {/* Phones don't have room for the stints beside the times. */}
+      <tr className="sm:hidden">
+        <td colSpan={5} className="pt-2">
+          <Stints laps={laps} wet={wet} />
+        </td>
+      </tr>
+      <tr className={color}>
+        <th scope="row" className="sm:w-16 text-left font-[inherit]">
+          {name}
+        </th>
+        <td className="w-1/2 max-sm:hidden">
+          <Stints laps={laps} wet={wet} />
+        </td>
+        {lost ? (
+          <>
+            <Time seconds={lost.pits} />
+            <Time seconds={lost.wet} />
+            <Time seconds={lost.dry} />
+            <Time seconds={lost.total} bold />
+          </>
+        ) : (
+          <td colSpan={4} />
+        )}
+      </tr>
+    </tbody>
   )
 }
 
@@ -96,8 +148,8 @@ function Time({ seconds, bold = false }: { seconds: number; bold?: boolean }) {
 }
 
 /** One bar per stint, as long as its laps, over the laps that were wet for the player. */
-function Stints({ laps, wet }: { laps: readonly LapRecord[]; wet: readonly boolean[] }) {
-  const stints = stintsOf(laps)
+function Stints({ laps, wet }: Pick<RowProps, 'laps' | 'wet'>) {
+  const stints = laps === null ? [] : stintsOf(laps)
   return (
     <>
       <div aria-hidden="true" className="relative flex h-7 items-center">
@@ -107,7 +159,7 @@ function Stints({ laps, wet }: { laps: readonly LapRecord[]; wet: readonly boole
           ))}
         </div>
         {stints.map(({ compound, laps: length }, i) => (
-          <span key={i} style={{ width: `${(length / laps.length) * 100}%` }} className="relative px-px">
+          <span key={i} style={{ width: `${(length / wet.length) * 100}%` }} className="relative px-px">
             <span
               className={`block overflow-hidden rounded-xs text-center text-xs leading-5 font-bold text-board ${STINT_COLORS[compound]}`}
             >

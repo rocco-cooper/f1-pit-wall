@@ -12,6 +12,7 @@ import { TelemetryStrip } from './components/TelemetryStrip'
 import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
 import { formatLapTime } from './format'
+import { useBestPlan } from './hooks/useBestPlan'
 import { useSimulation } from './hooks/useSimulation'
 import { linkToRace, randomRace, readPlan, readRace, readTarget, type LinkChallenge } from './raceLink'
 import {
@@ -108,6 +109,7 @@ export function App() {
     cancelBox,
     setStartingTires,
   } = useSimulation(config)
+  const best = useBestPlan(config, state.finished)
   const { track, shower, raceLaps } = config
   const { fastestLap, distance, lapTime, raceTime } = state
   const wetness = wetnessAt(shower, raceTime)
@@ -179,6 +181,8 @@ export function App() {
               rivals={rivals}
               shower={shower}
               laneTime={config.pit.laneTime}
+              best={best}
+              hindsight={weather.rainDue !== null}
             />
           ) : (
             <TelemetryStrip state={state} raceLaps={raceLaps} gap={gap} wetness={wetness} />

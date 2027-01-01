@@ -6,5 +6,5 @@
     "types": []
   },
   "include": ["src/sim"],
-  "exclude": ["src/sim/**/*.test.ts"]
+  "exclude": ["src/sim/**/*.test.ts", "src/sim/**/*.testHelper.ts"]
 }

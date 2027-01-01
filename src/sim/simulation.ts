@@ -117,13 +117,14 @@ export function initialState(config: SimConfig): SimState {
   }
 }
 
-export function createSimulation(config: SimConfig): Simulation {
+/** Starts on the grid, or carries on `from` a state of an earlier race with the same config. */
+export function createSimulation(config: SimConfig, from = initialState(config)): Simulation {
   if (!Number.isInteger(config.raceLaps) || config.raceLaps < 1) {
     throw new Error('A race needs a whole number of laps, at least 1')
   }
   const cornerLimits = computeCornerLimits(config.track, config.car)
   let startingConfig = config
-  let state = initialState(config)
+  let state = from
   let pending = 0
 
   return {

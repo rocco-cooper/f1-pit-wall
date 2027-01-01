@@ -107,6 +107,19 @@ describe('simulation', () => {
     expect(slow.getState()).toEqual(fast.getState())
   })
 
+  it('carries on from a saved state as if it had never stopped', () => {
+    const config = { ...CONFIG, raceLaps: 3, shower: { start: 60, duration: 90, peak: 1 } }
+    const straight = createSimulation(config)
+    while (straight.getState().distance < 3000) straight.advance(FIXED_STEP)
+    const resumed = createSimulation(config, straight.getState())
+    for (const sim of [straight, resumed]) {
+      sim.requestBox('inter')
+      while (!sim.getState().finished) sim.advance(FIXED_STEP)
+    }
+    expect(resumed.getState()).toEqual(straight.getState())
+    expect(resumed.reset()).toEqual(initialState(config))
+  })
+
   it('resets tires, pit stops and any leftover partial step', () => {
     const sim = create()
     sim.requestBox('hard')

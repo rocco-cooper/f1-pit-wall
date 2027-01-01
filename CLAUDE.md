@@ -38,7 +38,8 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 
 - **Corner limits** are computed once, at grip 1, then scaled by √grip each step. This is only valid while grip scales cornering and braking equally. An effect on just one of them needs `computeCornerLimits` rerun.
 - **Pit stops** have no pit lane on the map: the car waits on the start line, and the stop's time counts towards the *following* lap.
-- **Pinned lap times:** the last test in `ghost.test.ts` holds exact lap times. Retuning the car, tires or temperatures changes them; update them only when the change is intended.
+- **Best plan search** (`bestPlan.ts`) assumes a stop resets everything but race time and fuel, and that starting a lap later never means finishing it earlier. State that outlives a stop and affects speed (such as brake fade) would make it miss the best plan.
+- **Pinned lap times:** the last test in `ghost.test.ts` holds exact lap times, and `bestPlan.test.ts` exact best plans. Retuning the car, tires or temperatures changes them; update them only when the change is intended.
 
 ## Conventions
 

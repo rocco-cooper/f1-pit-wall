@@ -28,10 +28,14 @@ src/
     standings.ts       Race order, gaps to the leader, rival positions
     result.ts          Total time and stints of a race
     debrief.ts         Where a race was won or lost against another car
+    bestPlan.ts        Searches for the fastest plan for a race
     simulation.ts      State, fixed-step loop, lap timing and history, pit stops
     tracks/            Circuit layouts
     index.ts           Public API; the UI imports only from here
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
+  hooks/useBestPlan    Runs the search in a worker once a race is finished
+  bestPlan.worker.ts   The worker
+  bestPlanText.ts      Says how far off the fastest plan a race was
   raceLink.ts          Reads and writes the race number, tire plan and time to beat in the address
   challenge.ts         Compares a finished race with the time to beat
   gapScale.ts          Scale and label positions of the gap chart
@@ -118,6 +122,19 @@ change together. Brake fade would break that, so it needs its own change.
   the line at zero, and a rival above it is ahead of you. Each line ends on its total.
 - It has one point per lap, taken as each car completes it. Stops are left in, so the gap jumps
   by 20 s on the lap after one. Hover, tap or use the arrow keys to read a lap's gaps.
+
+## Best plan
+
+- After the finish, the debrief's top row shows the fastest plan for the race and what you lost to
+  it. It isn't a competitor, so it's not in the standings or the gap chart.
+- It knows the real weather, where you only had a forecast. The text says "with hindsight" when rain
+  was forecast. It also ignores traffic, like everything else here.
+- `bestPlan` drives cars through the real engine a lap at a time, with any number of stops. A stop
+  leaves only the time behind, so just the first car to reach the line each lap is worth stopping. Cars
+  clearly behind another on the same, fresher tires are dropped.
+- That takes about 2 seconds on a desktop. Trying every plan would never finish, so tests compare it
+  with trying every plan in short races.
+- It runs in a worker, starting when you finish. The result is kept through a reset.
 
 ## Rivals and standings
 

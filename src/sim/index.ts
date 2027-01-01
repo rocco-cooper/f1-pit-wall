@@ -1,3 +1,4 @@
+export { bestPlan } from './bestPlan'
 export { DEFAULT_CAR, type CarSpec } from './car'
 export { biggestSwing, gapsByLap, timeLost, wetLaps, type Swing, type TimeLost } from './debrief'
 export { gapToGhost, ghostDistance, type GhostLap } from './ghost'
