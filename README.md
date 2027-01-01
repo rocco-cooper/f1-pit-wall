@@ -1,8 +1,8 @@
 # F1 Pit Wall
 
-A 2D Formula 1 pit wall and strategy simulator. Your car laps one circuit, burning
-fuel and wearing out its tires, and you decide when to pit and what to fit. The
-race is 20 laps against three rivals with strategies of their own.
+A 2D Formula 1 pit wall and strategy simulator. Your car laps a circuit, burning
+fuel and wearing out its tires, and you decide when to pit and what to fit. You race
+three rivals with strategies of their own, at Monaco, Spa or the made-up Madera Strip.
 
 ![Race debrief after a rainy race](docs/screenshot.png)
 
@@ -19,6 +19,7 @@ npm run build    # type-check and build
 src/
   sim/                 Pure TypeScript engine. No React, no browser APIs.
     track.ts           Turns control points into an evenly sampled track
+    geo.ts             Builds tracks from real coordinates, and leads back to them
     car.ts             Car limits, corner and braking speeds, acceleration, fuel
     tires.ts           Compounds, wear and grip
     thermal.ts         Tire and brake heating, cooling and working windows
@@ -30,14 +31,15 @@ src/
     debrief.ts         Where a race was won or lost against another car
     bestPlan.ts        Searches for the fastest plan for a race
     simulation.ts      State, fixed-step loop, lap timing and history, pit stops
-    tracks/            Circuit layouts
+    tracks/            Circuit layouts, and each one's pit stops, tire wear and race length
     index.ts           Public API; the UI imports only from here
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
   hooks/useBestPlan    Runs the search in a worker once a race is finished
   bestPlan.worker.ts   The worker
   bestPlanText.ts      Says how far off the fastest plan a race was
-  raceLink.ts          Reads and writes the race number, tire plan and time to beat in the address
+  raceLink.ts          Reads and writes the race number, track, tire plan and time to beat in the address
   challenge.ts         Compares a finished race with the time to beat
+  mapLayout.ts         Sizes the road and cars to suit each track's map
   gapScale.ts          Scale and label positions of the gap chart
   components/          Track map, telemetry strip, lap history, debrief, gap chart and controls
 ```
@@ -72,6 +74,29 @@ change together. Brake fade would break that, so it needs its own change.
 - **Repeat showers and full wet tires.** It rains at most once a race, and intermediates are
   the only wet tire.
 
+## Tracks
+
+| | Madera Strip | Monaco | Spa-Francorchamps |
+|---|---|---|---|
+| Lap | 5,200 m | 3,337 m | 7,004 m |
+| Race | 20 laps | 20 laps | 13 laps |
+| Time standing in the pits | 20 s | 20 s | 16.6 s |
+| Pit exit speed | 80 km/h | 60 km/h | 80 km/h |
+| Wear per km (S / M / H / I) | 1 / 1 / 1 / 1 | 2 / 1.2 / 1 / 1 | 1.6 / 1 / 0.8 / 1 |
+
+- Races last about 25 minutes on every track, because that's what the weather is timed for.
+- Lengths are official. Pit times give the total loss of a real stop, about 22.0 s at Monaco and
+  18.4 s at Spa. Wear is tuned for interesting strategies, not measured.
+- Monaco and Spa follow real coordinates from [f1-circuits](https://github.com/bacinger/f1-circuits)
+  (MIT, see `src/sim/tracks/LICENSE-f1-circuits.md`). `buildGeoTrack` smooths out kinks, which
+  would act as impossibly tight corners, and stays within 3 m of the source. Monaco's start line is
+  approximate.
+- Real tracks are drawn north up, and `toLatLng` turns any point on one into a latitude and
+  longitude. Madera is made up, so it has none.
+- Hills don't affect the cars.
+- **To add one:** put its coordinates and wear in a file in `tracks/`, then add it to `CIRCUITS`. Its ID
+  goes into links, so don't change it later.
+
 ## How tires and pit stops work
 
 - Wear runs from 0 (new) to 1 (fully worn) and grows with distance. Compound
@@ -100,7 +125,7 @@ change together. Brake fade would break that, so it needs its own change.
 
 ## Race distance and finish
 
-- `SimConfig.raceLaps` sets the length. At the end of the last lap the car stops on
+- `SimConfig.raceLaps` sets the length, which depends on the track. At the end of the last lap the car stops on
   the line, `SimState.finished` turns true and nothing changes until a reset.
 - The result is the sum of the lap times, so it's exact at every playback speed.
 - A stop can't be requested on the final lap, because it would never happen.
@@ -143,7 +168,8 @@ change together. Brake fade would break that, so it needs its own change.
 - Their stops follow the weather, not lap numbers. A goes to intermediates a lap or so
   before rain is due, so false alarms catch it out. B goes once it rains, even lightly.
   C waits for a soaked track, which pays off in light rain and costs time in heavy rain.
-- If they stay on dry tires, they stop once, when the tires reach a set wear.
+- If they stay on dry tires, they stop once, when the tires reach a set wear. They pick the next
+  tires by the distance left and how fast the track wears them.
 - They know exactly when real rain starts and stops, where you only get the forecast.
   They don't know that a forecast is a false alarm until you do.
 - A gap is the time since the leader was at the same place on track. When you
@@ -154,6 +180,10 @@ change together. Brake fade would break that, so it needs its own change.
 
 - Every race has a number, which seeds its weather. The page address always holds it
   (`?race=482913`), so the link gives anyone the same shower, forecast and rivals.
+- Tracks other than Madera are in the link too (`&track=monaco` or `&track=spa`). Links without one,
+  including all older ones, are for Madera. So are links with an unknown track, but their plan or time
+  is dropped.
+- Changing track keeps the race number, so the weather stays the same, but drops F.
 - Refreshing restarts the same race. A missing or invalid number gives a random one.
 - After a finish, the copied link also holds the tire plan of your best attempt
   (`&plan=M5-I6-M9`: mediums for 5 laps, inters for 6, mediums for 9). Whoever opens it races

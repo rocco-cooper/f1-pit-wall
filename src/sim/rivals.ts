@@ -4,7 +4,7 @@ import type { TireCompound } from './tires'
 import { isRuledOut, wetnessAt, WETTING_TIME } from './weather'
 
 /** What a strategy knows about the race. */
-export interface RaceConditions extends Pick<SimConfig, 'shower' | 'raceLaps'> {
+export interface RaceConditions extends Pick<SimConfig, 'track' | 'shower' | 'raceLaps'> {
   /** When rain is forecast to start, or null if none is. */
   readonly rainDue: number | null
 }
@@ -39,14 +39,14 @@ interface TeamPlan {
 
 /** With less rain than this to come, intermediates aren't worth the stop. In seconds. */
 const MIN_RAIN_LEFT = 60
-/** With fewer laps than this to go, leaving intermediates costs more than it gains. */
-const MIN_LAPS_LEFT = 3
+/** With less than this to go, leaving intermediates costs more than it gains. In metres, like those below. */
+const MIN_LEFT = 15_600
 /** The same for swapping worn dry tires, which are slower but still the right kind. */
-const MIN_LAPS_LEFT_WORN = 5
-/** Stints longer than this are run on hard tires. In laps. */
-const LONG_STINT = 10
-/** Stints up to this are run on softs. In laps. */
-const SHORT_STINT = 6
+const MIN_LEFT_WORN = 26_000
+/** Stints longer than this are too much for mediums. On a track that wears them faster, it's shorter. */
+const MEDIUM_STINT = 52_000
+/** The same for softs. */
+const SOFT_STINT = 31_200
 
 /**
  * Stops for the rain and after it, or once for fresh tires if the track stays dry enough.
@@ -57,17 +57,21 @@ export function teamStrategy(plan: TeamPlan): RaceStrategy {
   return {
     start: plan.start,
     stopFor({ raceTime, lap, tires }, race) {
-      const { shower, rainDue, raceLaps } = race
-      const lapsLeft = raceLaps - lap
+      const { track, shower, rainDue, raceLaps } = race
+      const metresLeft = (raceLaps - lap) * track.length
       const dryTires =
-        lapsLeft > LONG_STINT ? 'hard' : lapsLeft <= SHORT_STINT ? 'soft' : plan.dryTires
+        metresLeft * track.wear.medium > MEDIUM_STINT
+          ? 'hard'
+          : metresLeft * track.wear.soft <= SOFT_STINT
+            ? 'soft'
+            : plan.dryTires
       const wetness = wetnessAt(shower, raceTime)
       const ruledOut = isRuledOut(race, raceTime)
       const rainEnd = shower === null ? Infinity : shower.start + shower.duration
 
       if (tires.compound === 'inter') {
         const over = ruledOut || (raceTime >= rainEnd && wetness <= plan.dryBelow)
-        return over && lapsLeft >= MIN_LAPS_LEFT ? dryTires : null
+        return over && metresLeft >= MIN_LEFT ? dryTires : null
       }
       if (rainDue !== null && !ruledOut) {
         const goodTime = raceTime >= rainDue + plan.intersFrom && raceTime < rainEnd - MIN_RAIN_LEFT
@@ -75,7 +79,7 @@ export function teamStrategy(plan: TeamPlan): RaceStrategy {
         // Until it's clear how wet it gets, a stop for dry tires could be wasted.
         if (raceTime < rainDue + WETTING_TIME) return null
       }
-      return tires.wear >= plan.wearLimit && lapsLeft >= MIN_LAPS_LEFT_WORN ? dryTires : null
+      return tires.wear >= plan.wearLimit && metresLeft >= MIN_LEFT_WORN ? dryTires : null
     },
   }
 }
@@ -144,7 +148,7 @@ export function driveStrategy(
   strategy: RaceStrategy,
   rainDue: number | null = config.shower?.start ?? null,
 ): readonly LapRecord[] {
-  const race: RaceConditions = { shower: config.shower, raceLaps: config.raceLaps, rainDue }
+  const race: RaceConditions = { ...config, rainDue }
   const sim = createSimulation({ ...config, startingCompound: strategy.start })
   let askedOnLap = 0
   let state = sim.getState()

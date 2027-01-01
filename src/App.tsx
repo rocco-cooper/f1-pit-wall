@@ -9,16 +9,16 @@ import { PitStatus } from './components/PitStatus'
 import { RaceLink } from './components/RaceLink'
 import { Standings } from './components/Standings'
 import { TelemetryStrip } from './components/TelemetryStrip'
+import { TrackPicker } from './components/TrackPicker'
 import { TrackView } from './components/TrackView'
 import { WeatherStatus } from './components/WeatherStatus'
 import { formatLapTime } from './format'
 import { useBestPlan } from './hooks/useBestPlan'
 import { useSimulation } from './hooks/useSimulation'
-import { linkToRace, randomRace, readPlan, readRace, readTarget, type LinkChallenge } from './raceLink'
+import { linkToRace, randomRace, readLink, type LinkChallenge } from './raceLink'
 import {
   createWeather,
   DEFAULT_CAR,
-  DEFAULT_PIT,
   DEFAULT_RIVALS,
   driveStrategy,
   forecastAt,
@@ -29,23 +29,20 @@ import {
   rivalDistance,
   standingsAt,
   stintsOf,
-  testCircuit,
   totalTime,
   wetnessAt,
+  type Circuit,
   type RivalRace,
   type SimConfig,
   type Stint,
   type Weather,
 } from './sim'
 
-/** Everything but the weather, which each race gets its own. */
-const RACE_CONFIG: Omit<SimConfig, 'shower'> = {
-  track: testCircuit,
+/** What every race has in common. */
+const RACE_CONFIG: Pick<SimConfig, 'car' | 'startingCompound' | 'startingFuel'> = {
   car: DEFAULT_CAR,
-  pit: DEFAULT_PIT,
   startingCompound: 'medium',
   startingFuel: 100,
-  raceLaps: 20,
 }
 
 /** The car that comes with a friend's link. */
@@ -59,6 +56,7 @@ interface Rival extends RivalRace {
 interface Race {
   /** Identifies the race in a link, and seeds its weather. */
   number: number
+  circuit: Circuit
   config: SimConfig
   weather: Weather
   rivals: readonly Rival[]
@@ -69,32 +67,35 @@ interface Race {
 }
 
 /** A race's weather, and the rivals' races in it, driven in advance. A friend's car is one of them. */
-function createRace(number: number, { plan = null, target = null }: LinkChallenge = {}): Race {
+function createRace(
+  number: number,
+  circuit: Circuit,
+  { plan = null, target = null }: LinkChallenge = {},
+): Race {
   const weather = createWeather(number)
-  const config = { ...RACE_CONFIG, shower: weather.shower }
+  const { track, pit, raceLaps } = circuit
+  const config = { ...RACE_CONFIG, track, pit, raceLaps, shower: weather.shower }
   const rivals: Rival[] = DEFAULT_RIVALS.map(({ name, note, strategy }) => ({
     name,
     note,
     laps: driveStrategy(config, strategy, weather.rainDue),
   }))
-  if (plan === null) return { number, config, weather, rivals, plan, target }
+  if (plan === null) return { number, circuit, config, weather, rivals, plan, target }
 
   const laps = driveStrategy(config, planStrategy(plan))
   rivals.push({ ...FRIEND, laps })
-  return { number, config, weather, rivals, plan, target: totalTime(laps) }
+  return { number, circuit, config, weather, rivals, plan, target: totalTime(laps) }
 }
 
 /** The race in the page's address, or a random one. */
 function openRace(): Race {
-  const { search } = window.location
-  return createRace(readRace(search) ?? randomRace(), {
-    plan: readPlan(search, RACE_CONFIG.raceLaps),
-    target: readTarget(search),
-  })
+  const { race, circuit, plan, target } = readLink(window.location.search)
+  return createRace(race ?? randomRace(), circuit, { plan, target })
 }
 
 export function App() {
-  const [{ number, config, weather, rivals, plan, target }, setRace] = useState(openRace)
+  const [{ number, circuit, config, weather, rivals, plan, target }, setRace] =
+    useState(openRace)
   const {
     state,
     running,
@@ -126,14 +127,16 @@ export function App() {
 
   // Keeps the address a link to this race, and the challenge through a refresh.
   useEffect(() => {
-    window.history.replaceState(null, '', linkToRace(window.location.href, number, { plan, target }))
-  }, [number, plan, target])
+    const link = linkToRace(window.location.href, number, { track: circuit.id, plan, target })
+    window.history.replaceState(null, '', link)
+  }, [number, circuit, plan, target])
 
-  const startNewRace = () => {
-    const race = createRace(randomRace())
+  const start = (race: Race) => {
     setRace(race)
     newRace(race.config)
   }
+  // The same race number brings the same weather, so tracks can be compared.
+  const picker = <TrackPicker circuit={circuit} onChange={(next) => start(createRace(number, next))} />
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -144,7 +147,7 @@ export function App() {
         <div className="flex gap-6">
           <WeatherStatus forecast={forecastAt(weather, raceTime)} />
           <p className="text-mist max-sm:hidden">
-            {track.name}, {(track.length / 1000).toFixed(1)} km
+            {picker} {(track.length / 1000).toFixed(1)} km
           </p>
         </div>
       </header>
@@ -203,7 +206,7 @@ export function App() {
               onPlay={play}
               onPause={pause}
               onReset={reset}
-              onNewRace={startNewRace}
+              onNewRace={() => start(createRace(randomRace(), circuit))}
             />
           </div>
         </div>
@@ -217,7 +220,15 @@ export function App() {
               )}
             </div>
             <div className="max-lg:order-2 max-lg:px-5 max-lg:py-4 sm:max-lg:px-8">
-              <RaceLink key={number} race={number} bestPlan={bestLaps && stintsOf(bestLaps)} />
+              <RaceLink
+                key={`${circuit.id} ${number}`}
+                race={number}
+                track={circuit.id}
+                bestPlan={bestLaps && stintsOf(bestLaps)}
+              >
+                {/* The header has no room for it on phones. */}
+                <span className="mr-2 sm:hidden">{picker}</span>
+              </RaceLink>
               {bestLaps !== null && (
                 <p className="mb-3 tabular-nums">
                   Best race{' '}

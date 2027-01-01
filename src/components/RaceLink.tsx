@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
-
+import { useEffect, useState, type ReactNode } from 'react'
 import { linkToRace } from '../raceLink'
-import type { Stint } from '../sim'
-
+import type { CircuitId, Stint } from '../sim'
 
 /** Seconds before the button offers to copy again. */
 const MESSAGE_SECONDS = 3
 
 interface RaceLinkProps {
   race: number
+  track: CircuitId
+  /** Shown before the race number. */
+  children?: ReactNode
   /** The tire plan of the best attempt at this race, or null before one is finished. */
   bestPlan: readonly Stint[] | null
 }
@@ -18,12 +19,12 @@ interface RaceLinkProps {
  * carries the best attempt's plan, so others can race that car; before that, it's the page's
  * address.
  */
-export function RaceLink({ race, bestPlan }: RaceLinkProps) {
+export function RaceLink({ race, track, bestPlan, children }: RaceLinkProps) {
   const [result, setResult] = useState<'idle' | 'copied' | 'failed'>('idle')
   const link = () =>
     bestPlan === null
       ? window.location.href
-      : linkToRace(window.location.href, race, { plan: bestPlan })
+      : linkToRace(window.location.href, race, { track, plan: bestPlan })
 
   useEffect(() => {
     // A failed copy leaves the link on screen, to be copied by hand.
@@ -44,6 +45,7 @@ export function RaceLink({ race, bestPlan }: RaceLinkProps) {
 
   return (
     <div className="mb-3 tabular-nums">
+      {children}
       <span className="text-mist">Race {race} · </span>
       <button
         type="button"

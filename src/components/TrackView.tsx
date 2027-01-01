@@ -1,12 +1,10 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
+import { mapLayout, type MapLayout } from '../mapLayout'
 import { pointAt, type Track, type Vec2 } from '../sim'
 
-/** Drawn sizes in metres. Exaggerated, since a true-width track would be a hairline. */
-const ROAD_WIDTH = 34
-const EDGE_WIDTH = 46
+/** Multiplied by the size in the map's layout to get metres. */
 const CAR_RADIUS = 27
 const RIVAL_RADIUS = 21
-const MARGIN = 45
 
 interface TrackViewProps {
   track: Track
@@ -23,25 +21,27 @@ interface TrackViewProps {
 }
 
 export function TrackView({ track, car, ghost, rivals, boxing, inPits, wetness }: TrackViewProps) {
+  const layout = useMemo(() => mapLayout(track), [track])
+  const { size, viewBox } = layout
   return (
     <svg
-      viewBox={viewBoxFor(track)}
+      viewBox={viewBox.join(' ')}
       className="size-full"
       role="img"
       aria-label={`Map of ${track.name} showing the position of each car`}
     >
-      <Circuit track={track} boxing={boxing} wetness={Math.round(wetness * 50) / 50} />
+      <Circuit track={track} layout={layout} boxing={boxing} wetness={Math.round(wetness * 50) / 50} />
       {ghost && (
         <circle
           cx={ghost.x}
           cy={ghost.y}
-          r={CAR_RADIUS}
-          strokeWidth={10}
+          r={CAR_RADIUS * size}
+          strokeWidth={10 * size}
           className="fill-dusk stroke-fastest"
         />
       )}
       {rivals.map(({ name, point, isFriend }) => (
-        <g key={name} transform={`translate(${point.x} ${point.y})`}>
+        <g key={name} transform={`translate(${point.x} ${point.y}) scale(${size})`}>
           <circle
             r={RIVAL_RADIUS}
             strokeWidth={6}
@@ -61,16 +61,16 @@ export function TrackView({ track, car, ghost, rivals, boxing, inPits, wetness }
         <circle
           cx={car.x}
           cy={car.y}
-          r={CAR_RADIUS * 1.9}
-          strokeWidth={9}
+          r={CAR_RADIUS * 1.9 * size}
+          strokeWidth={9 * size}
           className="fill-none stroke-marker motion-safe:animate-pulse"
         />
       )}
       <circle
         cx={car.x}
         cy={car.y}
-        r={CAR_RADIUS}
-        strokeWidth={inPits ? 14 : 10}
+        r={CAR_RADIUS * size}
+        strokeWidth={(inPits ? 14 : 10) * size}
         className={inPits ? 'fill-board stroke-chalk' : 'fill-marker stroke-board'}
       />
     </svg>
@@ -79,49 +79,40 @@ export function TrackView({ track, car, ghost, rivals, boxing, inPits, wetness }
 
 interface CircuitProps {
   track: Track
+  layout: MapLayout
   boxing: boolean
   /** Rounded by the caller, so a wetting track doesn't redraw every frame. */
   wetness: number
 }
 
 /** Everything but the cars. Memoised so only they re-render each frame. */
-const Circuit = memo(function Circuit({ track, boxing, wetness }: CircuitProps) {
+const Circuit = memo(function Circuit({ track, layout, boxing, wetness }: CircuitProps) {
   const outline = `M${track.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`
   return (
     <g fill="none" strokeLinejoin="round">
-      <path d={outline} strokeWidth={EDGE_WIDTH} className="stroke-edge" />
-      <path d={outline} strokeWidth={ROAD_WIDTH} className="stroke-asphalt" />
+      <path d={outline} strokeWidth={layout.edge} className="stroke-edge" />
+      <path d={outline} strokeWidth={layout.road} className="stroke-asphalt" />
       {wetness > 0 && (
-        <path d={outline} strokeWidth={ROAD_WIDTH} strokeOpacity={wetness} className="stroke-water" />
+        <path d={outline} strokeWidth={layout.road} strokeOpacity={wetness} className="stroke-water" />
       )}
-      <StartLine track={track} boxing={boxing} />
+      <StartLine track={track} size={layout.size} boxing={boxing} />
     </g>
   )
 })
 
 /** Turns yellow when the car will stop there at the end of the lap. */
-function StartLine({ track, boxing }: { track: Track; boxing: boolean }) {
+function StartLine({ track, size, boxing }: { track: Track; size: number; boxing: boolean }) {
   const { x, y } = pointAt(track, 0)
   const ahead = pointAt(track, track.spacing)
   const angle = (Math.atan2(ahead.y - y, ahead.x - x) * 180) / Math.PI
-  const reach = EDGE_WIDTH * 0.8
+  const reach = 37 * size
   return (
     <line
       y1={-reach}
       y2={reach}
-      strokeWidth={12}
+      strokeWidth={12 * size}
       className={boxing ? 'stroke-marker' : 'stroke-chalk'}
       transform={`translate(${x} ${y}) rotate(${angle})`}
     />
   )
-}
-
-function viewBoxFor({ points }: Track): string {
-  const xs = points.map((p) => p.x)
-  const ys = points.map((p) => p.y)
-  const left = Math.min(...xs) - MARGIN
-  const top = Math.min(...ys) - MARGIN
-  const width = Math.max(...xs) + MARGIN - left
-  const height = Math.max(...ys) + MARGIN - top
-  return `${left} ${top} ${width} ${height}`
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { linkToRace, randomRace, readPlan, readRace, readTarget } from './raceLink'
-import type { Stint } from './sim'
+import { linkToRace, randomRace, readLink, readPlan, readRace, readTarget } from './raceLink'
+import { circuitById, type Stint } from './sim'
 
 const PAGE = 'https://example.com/f1-pit-wall/'
 
@@ -70,4 +70,42 @@ test('invalid times, and times without a race, are ignored', () => {
   for (const query of invalid) expect(readTarget(`?race=7&${query}`), query).toBeNull()
   expect(readTarget('?beat=1623.837')).toBeNull()
   expect(readTarget('?race=abc&beat=1623.837')).toBeNull()
+})
+
+test('a link without a track is for Madera', () => {
+  const link = readLink('?race=100&plan=M5-I6-M9')
+  expect(link).toMatchObject({ race: 100, plan: [{ laps: 5 }, { laps: 6 }, { laps: 9 }] })
+  expect(link.circuit.id).toBe('madera')
+  expect(readLink('?race=7&beat=1623.837')).toMatchObject({ circuit: { id: 'madera' }, target: 1623.837 })
+  expect(readLink('')).toMatchObject({ race: null, circuit: { id: 'madera' }, plan: null, target: null })
+})
+
+test('Madera stays out of links, and other tracks are in them', () => {
+  expect(linkToRace(`${PAGE}?race=1&track=spa`, 2, { track: 'madera' })).toBe(`${PAGE}?race=2`)
+  const plan: Stint[] = [{ compound: 'hard', laps: 20 }]
+  const link = linkToRace(PAGE, 100, { track: 'monaco', plan })
+  expect(link).toBe(`${PAGE}?race=100&track=monaco&plan=H20`)
+  expect(readLink(new URL(link).search)).toEqual({
+    race: 100,
+    circuit: circuitById('monaco'),
+    plan,
+    target: null,
+  })
+})
+
+test('a plan has to fit the laps of its track', () => {
+  expect(readLink('?race=7&track=spa&plan=M6-H7').plan).toHaveLength(2)
+  expect(readLink('?race=7&track=spa&plan=M10-H10').plan).toBeNull()
+  expect(readLink('?race=7&plan=M6-H7').plan).toBeNull()
+})
+
+test('an unknown track falls back to Madera, without the challenge meant for another track', () => {
+  for (const track of ['', 'monza', 'Monaco', 'toString']) {
+    expect(readLink(`?race=7&track=${track}&plan=M20&beat=1500`), track).toMatchObject({
+      race: 7,
+      circuit: { id: 'madera' },
+      plan: null,
+      target: null,
+    })
+  }
 })

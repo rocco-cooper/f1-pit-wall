@@ -1,3 +1,5 @@
+import { NORMAL_WEAR, type WearProfile } from './tires'
+
 /** World coordinates in metres. y points down, matching screen space. */
 export interface Vec2 {
   readonly x: number
@@ -10,6 +12,10 @@ export interface TrackDefinition {
   readonly length: number
   /** Closed loop in driving order, in any unit. The first point is the start line. */
   readonly controlPoints: readonly Vec2[]
+  /** How fast it wears tires. Normal if left out. */
+  readonly wear?: WearProfile
+  /** The real place at x = 0, y = 0, if the control points are metres east and south of one. */
+  readonly origin?: { readonly lat: number; readonly lng: number }
 }
 
 /** A track sampled at equal distances along its centreline. */
@@ -21,6 +27,13 @@ export interface Track {
   readonly points: readonly Vec2[]
   /** Unsigned curvature (1 / corner radius) at each sample, in 1/m. */
   readonly curvature: readonly number[]
+  readonly wear: WearProfile
+  /** Where on Earth the track is, or null if it's made up. See `toLatLng`. */
+  readonly geo: {
+    readonly origin: { readonly lat: number; readonly lng: number }
+    /** Map metres per real metre. Not quite 1, because the layout is scaled to its length. */
+    readonly scale: number
+  } | null
 }
 
 const SAMPLES_PER_SEGMENT = 60
@@ -28,31 +41,41 @@ const TARGET_SPACING = 5
 /** Curvature is measured over this many samples each side, to smooth out noise. */
 const CURVATURE_WINDOW = 2
 
-export function buildTrack({ name, length, controlPoints }: TrackDefinition): Track {
+export function buildTrack(definition: TrackDefinition): Track {
+  const { name, length, controlPoints, wear = NORMAL_WEAR, origin } = definition
   if (controlPoints.length < 3) throw new Error('A track needs at least 3 control points')
   if (!(length > 0)) throw new Error('Track length must be positive')
 
-  const dense = sampleSpline(controlPoints)
-  const cumulative = [0]
-  for (let i = 0; i < dense.length; i++) {
-    cumulative.push(cumulative[i] + distanceBetween(dense[i], dense[(i + 1) % dense.length]))
-  }
-  const rawLength = cumulative[dense.length]
-  const scale = length / rawLength
-
   const count = Math.max(16, Math.round(length / TARGET_SPACING))
+  const even = resampleLoop(sampleSpline(controlPoints), () => count)
+  const scale = length / even.length
+  const points = even.points.map((p) => ({ x: p.x * scale, y: p.y * scale }))
+
+  const spacing = length / count
+  const geo = origin === undefined ? null : { origin, scale }
+  return { name, length, spacing, points, curvature: measureCurvature(points, spacing), wear, geo }
+}
+
+/** Evenly spaced points along a closed line, and its length. `countFor` gets the length. */
+export function resampleLoop(
+  line: readonly Vec2[],
+  countFor: (length: number) => number,
+): { points: Vec2[]; length: number } {
+  const cumulative = [0]
+  for (let i = 0; i < line.length; i++) {
+    cumulative.push(cumulative[i] + distanceBetween(line[i], line[(i + 1) % line.length]))
+  }
+  const length = cumulative[line.length]
+  const count = countFor(length)
   const points: Vec2[] = []
   let segment = 0
   for (let i = 0; i < count; i++) {
-    const target = (i / count) * rawLength
+    const target = (i / count) * length
     while (cumulative[segment + 1] <= target) segment++
     const t = (target - cumulative[segment]) / (cumulative[segment + 1] - cumulative[segment])
-    const p = lerpPoint(dense[segment], dense[(segment + 1) % dense.length], t)
-    points.push({ x: p.x * scale, y: p.y * scale })
+    points.push(lerpPoint(line[segment], line[(segment + 1) % line.length], t))
   }
-
-  const spacing = length / count
-  return { name, length, spacing, points, curvature: measureCurvature(points, spacing) }
+  return { points, length }
 }
 
 /** Position on the centreline at a distance from the start line. Wraps around the lap. */

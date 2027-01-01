@@ -26,6 +26,8 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 
 **State flow:** `createSimulation(config)` in `simulation.ts` holds one immutable `SimState` and replaces it on every step. `useSimulation` calls `advance()` once per animation frame and puts the returned state in React. `App.tsx` creates each race (weather seeded by the race number in the URL, `SimConfig`, rivals) and passes state down to the components.
 
+**Circuits:** `src/sim/tracks/circuits.ts` lists each track with its pit stops and race length. Tire wear is part of the `Track`. Circuit IDs are in shared links, so never change one, and keep a missing `track` meaning Madera.
+
 **Fixed step:** physics always advances by `FIXED_STEP` (1/240 s), so results don't depend on frame rate. Playback speed only multiplies the time passed to `advance()`; never change the step for it.
 
 **One step** (`drive` in `simulation.ts`) computes grip from tires and wetness, then speed limit, speed and distance, then heat, wear and fuel. The other `sim` modules supply the pure functions it calls. A step that crosses the start line is split there, for lap times finer than one step.
@@ -39,7 +41,7 @@ Every push to `main` runs the tests and build, then deploys to https://rocco-coo
 - **Corner limits** are computed once, at grip 1, then scaled by √grip each step. This is only valid while grip scales cornering and braking equally. An effect on just one of them needs `computeCornerLimits` rerun.
 - **Pit stops** have no pit lane on the map: the car waits on the start line, and the stop's time counts towards the *following* lap.
 - **Best plan search** (`bestPlan.ts`) assumes a stop resets everything but race time and fuel, and that starting a lap later never means finishing it earlier. State that outlives a stop and affects speed (such as brake fade) would make it miss the best plan.
-- **Pinned lap times:** the last test in `ghost.test.ts` holds exact lap times, and `bestPlan.test.ts` exact best plans. Retuning the car, tires or temperatures changes them; update them only when the change is intended.
+- **Pinned lap times:** the last test in `ghost.test.ts` holds exact lap times, and `bestPlan.test.ts` and `circuits.bestPlan.test.ts` exact best plans. Retuning the car, tires, temperatures or tracks changes them; update them only when the change is intended.
 
 ## Conventions
 

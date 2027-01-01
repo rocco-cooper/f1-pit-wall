@@ -221,7 +221,7 @@ function drive(
     lapTime,
     trace,
     tires: {
-      ...wearTires(state.tires, travelled),
+      ...wearTires(state.tires, travelled, track.wear),
       temperature: nextTireTemp(state.tires.temperature, load, dt),
     },
     brakeTemp: nextBrakeTemp(state.brakeTemp, load, dt),

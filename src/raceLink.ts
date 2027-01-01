@@ -1,10 +1,12 @@
 import { toMs } from './format'
-import type { Stint, TireCompound } from './sim'
+import { circuitById, MADERA, type Circuit, type CircuitId, type Stint, type TireCompound } from './sim'
 
 /** Race numbers run from 0 up to this, so they have at most six digits. */
 const RACE_COUNT = 1_000_000
 
 const PARAM = 'race'
+/** The circuit. Left out for Madera, the only one there was at first. */
+const TRACK_PARAM = 'track'
 /** A time to beat, in seconds. */
 const TARGET_PARAM = 'beat'
 /** The tire plan of a car to race, such as M5-I6-M9. */
@@ -51,6 +53,24 @@ export function readPlan(search: string, raceLaps: number): readonly Stint[] | n
   return plan.reduce((total, { laps }) => total + laps, 0) === raceLaps ? plan : null
 }
 
+interface RaceInLink {
+  /** Null if it's missing or not valid. */
+  readonly race: number | null
+  /** Madera unless the query names another one. */
+  readonly circuit: Circuit
+  readonly plan: readonly Stint[] | null
+  readonly target: number | null
+}
+
+/** Everything a URL's query says about a race. */
+export function readLink(search: string): RaceInLink {
+  const race = readRace(search)
+  const circuit = circuitById(new URLSearchParams(search).get(TRACK_PARAM) ?? MADERA.id)
+  // A challenge meant for a track that isn't there would make no sense on another.
+  if (circuit === null) return { race, circuit: MADERA, plan: null, target: null }
+  return { race, circuit, plan: readPlan(search, circuit.raceLaps), target: readTarget(search) }
+}
+
 /** What a link can challenge its reader with. A plan gives the time too, so it's used if both are set. */
 export interface LinkChallenge {
   /** A time to beat, in seconds. */
@@ -59,16 +79,18 @@ export interface LinkChallenge {
   readonly plan?: readonly Stint[] | null
 }
 
-/** The same URL, pointing at the given race, with a challenge if there is one. */
+/** The same URL, pointing at the given race, with a challenge if there is one. Madera is the usual track. */
 export function linkToRace(
   href: string,
   race: number,
-  { target = null, plan = null }: LinkChallenge = {},
+  { track = MADERA.id, target = null, plan = null }: LinkChallenge & { track?: CircuitId } = {},
 ): string {
   const url = new URL(href)
   url.searchParams.set(PARAM, String(race))
+  url.searchParams.delete(TRACK_PARAM)
   url.searchParams.delete(TARGET_PARAM)
   url.searchParams.delete(PLAN_PARAM)
+  if (track !== MADERA.id) url.searchParams.set(TRACK_PARAM, track)
   if (plan !== null) {
     const codes = plan.map(({ compound, laps }) => COMPOUND_CODES[compound] + laps)
     url.searchParams.set(PLAN_PARAM, codes.join('-'))
