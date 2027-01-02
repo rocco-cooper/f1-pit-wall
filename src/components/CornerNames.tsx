@@ -1,5 +1,5 @@
 import { memo, useLayoutEffect, useRef, useState } from 'react'
-import type { CornerName } from '../cornerNames'
+import { cornersThatFit, type CornerName } from '../cornerNames'
 import { fromLatLng, type Track } from '../sim'
 
 /** Pixels between the road and a name. */
@@ -12,7 +12,10 @@ interface CornerNamesProps {
   roadside: number
 }
 
-/** Names beside the track, for use in its SVG. Their size is in pixels, so they're readable on a small map. */
+/**
+ * Names beside the track, for use in its SVG. Their size is in pixels, so they're readable on a
+ * small map, which leaves out any it has no room for.
+ */
 export const CornerNames = memo(function CornerNames({ track, corners, roadside }: CornerNamesProps) {
   const group = useRef<SVGGElement>(null)
   /** Pixels per metre, or null before it's measured. */
@@ -36,7 +39,7 @@ export const CornerNames = memo(function CornerNames({ track, corners, roadside 
   return (
     <g ref={group}>
       {scale !== null &&
-        corners.map(({ name, place, towards }) => {
+        cornersThatFit(corners, scale).map(({ name, place, towards }) => {
           const point = fromLatLng(track, place)
           if (point === null) return null
           const reach = roadside * scale + GAP

@@ -44,13 +44,13 @@ function driveTo({ sim }: ReturnType<typeof raceAt>, lap: number, distance: numb
   return state
 }
 
-// Averaging over 5 m hides the very slowest instant, most of all at Eau Rouge.
+// Averaging over 5 m hides the very slowest instant, most of all at Eau Rouge and Raidillon.
 test.each([
   { id: 'monaco', lap: 2 },
   { id: 'monaco', lap: 7 },
   { id: 'spa', lap: 2 },
   { id: 'spa', lap: 5 },
-] as const)('speeds on lap $lap at $id are at most 2 km/h above the engine’s own', ({ id, lap }) => {
+] as const)('speeds on lap $lap at $id are at most 3 km/h above the engine’s own', ({ id, lap }) => {
   const race = raceAt(id, 100)
   const { track, corners, sim, speeds } = race
   const places = corners.map(({ place }) => {
@@ -69,7 +69,7 @@ test.each([
   speeds(state).forEach(({ passes }, i) => {
     const above = (passes[lap - 1].speed - slowest[i]) * 3.6
     expect(above).toBeGreaterThan(-0.1)
-    expect(above).toBeLessThan(2)
+    expect(above).toBeLessThan(3)
   })
 })
 
@@ -120,14 +120,14 @@ describe('during a race', () => {
     const counts = (state: SimState) => race.speeds(state).map(({ passes }) => passes.length)
     const passed = ({ trace }: SimState) => cornersPassed(race.track, race.corners, trace)
     const entering = driveTo(race, 1, 290)
-    expect(counts(entering)).toEqual([0, 0])
+    expect(counts(entering)).toEqual([0, 0, 0, 0, 0])
     expect(passed(entering)).toBe(0)
     const through = driveTo(race, 1, 330)
-    expect(counts(through)).toEqual([1, 0])
+    expect(counts(through)).toEqual([1, 0, 0, 0, 0])
     expect(passed(through)).toBe(1)
-    expect(counts(driveTo(race, 1, 1000))).toEqual([1, 1])
-    expect(counts(driveTo(race, 2, 0))).toEqual([1, 1])
-    expect(counts(driveTo(race, 2, 330))).toEqual([2, 1])
+    expect(counts(driveTo(race, 1, 1000))).toEqual([1, 1, 0, 0, 0])
+    expect(counts(driveTo(race, 2, 0))).toEqual([1, 1, 1, 1, 1])
+    expect(counts(driveTo(race, 2, 330))).toEqual([2, 1, 1, 1, 1])
   })
 
   test('lap 1 has nothing to compare with', () => {

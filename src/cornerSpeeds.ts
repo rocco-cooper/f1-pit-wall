@@ -7,7 +7,7 @@ const REACH = 75
 /** One time through a corner. */
 export interface CornerPass {
   readonly lap: number
-  /** The slowest the car went between two track points, in m/s. Up to 2 km/h above its slowest instant. */
+  /** The slowest the car went between two track points, in m/s. Up to 3 km/h above its slowest instant. */
   readonly speed: number
   /** Seconds from `REACH` before the corner to `REACH` after it. */
   readonly seconds: number
