@@ -111,8 +111,10 @@ function Corner({ corner, scale, raceLaps, finished, selected, onSelect }: Corne
   return (
     // The button has no handler of its own, because its clicks reach this one.
     <tbody
+      // Lets the map scroll to it.
+      data-corner={name}
       onClick={onSelect ? () => onSelect(selected ? null : name) : undefined}
-      className={onSelect ? 'group cursor-pointer' : undefined}
+      className={`scroll-my-4 ${onSelect ? 'group cursor-pointer' : ''}`}
     >
       <tr>
         <th scope="row" className="text-left font-normal whitespace-nowrap">

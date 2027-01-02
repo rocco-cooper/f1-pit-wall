@@ -12,7 +12,8 @@ const STYLE_NAMES: Record<MapStyle, string> = {
   terrain: 'Terrain',
 }
 
-interface TrackMapProps extends Omit<TrackViewProps, 'background' | 'corners' | 'selectedCorner'> {
+interface TrackMapProps
+  extends Omit<TrackViewProps, 'background' | 'corners' | 'selectedCorner' | 'tappableCorners'> {
   circuitId: CircuitId
   mapStyle: MapStyle
   onMapStyleChange: (style: MapStyle) => void
@@ -49,6 +50,7 @@ export function TrackMap({
         background={background}
         corners={showCorners ? corners : null}
         selectedCorner={corners?.find(({ name }) => name === selectedCorner) ?? null}
+        tappableCorners={corners ?? []}
       />
       {images && (
         // The top left corner is clear of the track at both Monaco and Spa.

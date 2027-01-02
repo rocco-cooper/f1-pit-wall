@@ -1,6 +1,7 @@
-import { memo, useMemo } from 'react'
+import { memo, useMemo, type MouseEvent } from 'react'
 import type { CornerName } from '../cornerNames'
 import { stretchOf } from '../cornerSpeeds'
+import { selectionAfterTap } from '../cornerTap'
 import { mapLayout, type MapLayout } from '../mapLayout'
 import type { ImageArea } from '../mapImages'
 import { pointAt, type Track, type Vec2 } from '../sim'
@@ -31,6 +32,9 @@ export interface TrackViewProps {
   corners: readonly CornerName[] | null
   /** The corner to light up, named even if the others aren't, or null for none. */
   selectedCorner: CornerName | null
+  /** The corners that can be tapped, named or not. */
+  tappableCorners: readonly CornerName[]
+  onSelectCorner: (name: string | null) => void
 }
 
 interface Background extends ImageArea {
@@ -48,14 +52,33 @@ export function TrackView({
   background,
   corners,
   selectedCorner,
+  tappableCorners,
+  onSelectCorner,
 }: TrackViewProps) {
   const layout = useMemo(() => mapLayout(track), [track])
   const { size, viewBox } = layout
+  const selected = selectedCorner?.name ?? null
+  const afterTap = (event: MouseEvent<SVGSVGElement>) => {
+    const toScreen = event.currentTarget.getScreenCTM()
+    if (!toScreen) return selected
+    const { x, y } = new DOMPoint(event.clientX, event.clientY).matrixTransform(toScreen.inverse())
+    const name = (event.target as Element).closest('[data-corner]')?.getAttribute('data-corner') ?? null
+    return selectionAfterTap(track, tappableCorners, selected, { point: { x, y }, scale: toScreen.a, name })
+  }
   return (
     <svg
       viewBox={viewBox.join(' ')}
-      className="size-full"
+      className="size-full touch-manipulation select-none"
       role="img"
+      // On the whole map, so that cars don't block taps and the nearest corner wins. It's for
+      // pointers only: the corner speeds panel has a button for each corner.
+      onClick={(event) => {
+        const next = afterTap(event)
+        if (next !== selected) onSelectCorner(next)
+      }}
+      onMouseMove={(event) => {
+        event.currentTarget.style.cursor = afterTap(event) === selected ? '' : 'pointer'
+      }}
       aria-label={`Map of ${track.name} showing the position of each car${selectedCorner ? `, with ${selectedCorner.name} highlighted` : ''}`}
     >
       <Circuit

@@ -56,6 +56,8 @@ export const CornerNames = memo(function CornerNames({
           return (
             <text
               key={name}
+              // Read by the map's click handler.
+              data-corner={name}
               transform={`translate(${point.x} ${point.y}) scale(${1 / scale})`}
               x={towards.x * reach}
               y={towards.y * reach}
@@ -64,7 +66,7 @@ export const CornerNames = memo(function CornerNames({
               fontSize={12}
               strokeWidth={3}
               strokeLinejoin="round"
-              className="fill-chalk stroke-board font-semibold [paint-order:stroke]"
+              className="cursor-pointer fill-chalk stroke-board font-semibold [paint-order:stroke]"
             >
               {name}
             </text>

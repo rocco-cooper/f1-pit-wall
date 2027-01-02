@@ -96,6 +96,12 @@ function openRace(): Race {
   return createRace(race ?? randomRace(), circuit, { plan, target })
 }
 
+/** Scrolls no further than it takes to show all of it. */
+function bringIntoView(element: Element | null | undefined) {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  element?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+}
+
 export function App() {
   const [{ number, circuit, config, weather, rivals, plan, target }, setRace] =
     useState(openRace)
@@ -117,13 +123,17 @@ export function App() {
   const [showCorners, setShowCorners] = useState(readShowCorners)
   const [selectedCorner, setSelectedCorner] = useState<string | null>(null)
   const map = useRef<HTMLDivElement>(null)
-  const selectCorner = useCallback((name: string | null) => {
+  const cornerSpeeds = useRef<HTMLDivElement>(null)
+  // On phones the map is well above the corner speeds, so selecting in one scrolls to the other.
+  const selectFromPanel = useCallback((name: string | null) => {
+    setSelectedCorner(name)
+    if (name !== null) bringIntoView(map.current)
+  }, [])
+  const selectFromMap = (name: string | null) => {
     setSelectedCorner(name)
     if (name === null) return
-    // On phones the map is well above the corner speeds.
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    map.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
-  }, [])
+    bringIntoView(cornerSpeeds.current?.querySelector(`[data-corner="${CSS.escape(name)}"]`))
+  }
   const corners = CORNER_NAMES[circuit.id]
   const best = useBestPlan(config, state.finished)
   const { track, shower, raceLaps } = config
@@ -201,6 +211,7 @@ export function App() {
                   showCorners={showCorners}
                   onShowCornersChange={changeShowCorners}
                   selectedCorner={selectedCorner}
+                  onSelectCorner={selectFromMap}
                   track={track}
                   car={pointAt(track, distance)}
                   ghost={ghost}
@@ -273,15 +284,17 @@ export function App() {
                 </p>
               )}
               {corners && (
-                <CornerSpeeds
-                  track={track}
-                  corners={corners}
-                  state={state}
-                  raceLaps={raceLaps}
-                  shower={shower}
-                  selected={selectedCorner}
-                  onSelect={state.finished ? null : selectCorner}
-                />
+                <div ref={cornerSpeeds}>
+                  <CornerSpeeds
+                    track={track}
+                    corners={corners}
+                    state={state}
+                    raceLaps={raceLaps}
+                    shower={shower}
+                    selected={selectedCorner}
+                    onSelect={state.finished ? null : selectFromPanel}
+                  />
+                </div>
               )}
               <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />
             </div>

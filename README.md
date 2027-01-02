@@ -142,6 +142,10 @@ change together. Brake fade would break that, so it needs its own change.
 - There's a bar for each lap, blue if the track was wet there. Its height includes tire wear too.
 - Tap a corner to light up those 150 m on the map, with its name alone, and again to clear it. On
   phones the page scrolls up to the map. After the finish there's no map, so you can't.
+- Or tap a corner or its name on the map, which scrolls to its row. The nearest corner within 24
+  pixels counts, named or not. Ones less than 12 pixels apart can't be told apart by touch, so taps
+  step through them: on small maps, Eau Rouge, then Raidillon, then neither. The rules are
+  in `cornerTap.ts`.
 - It's all worked out from the times in each lap's `trace`, so the engine knows nothing about it.
   Corners added to `CORNER_NAMES` appear in the panel.
 
