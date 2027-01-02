@@ -7,7 +7,14 @@ import type { Shower, SimState, Track } from '../sim'
 /** The least time that fills a bar, in seconds, so that small losses look small. */
 const MIN_SCALE = 0.5
 
-interface CornerSpeedsProps {
+interface Selection {
+  /** The name of the corner lit up on the map, or null for none. */
+  selected: string | null
+  /** Null while there's no map to light up. Must stay the same function, or the panel redraws. */
+  onSelect: ((name: string | null) => void) | null
+}
+
+interface CornerSpeedsProps extends Selection {
   track: Track
   corners: readonly CornerName[]
   state: SimState
@@ -16,7 +23,15 @@ interface CornerSpeedsProps {
 }
 
 /** How fast the car took each named corner, against its fastest lap. */
-export function CornerSpeeds({ track, corners, state, raceLaps, shower }: CornerSpeedsProps) {
+export function CornerSpeeds({
+  track,
+  corners,
+  state,
+  raceLaps,
+  shower,
+  selected,
+  onSelect,
+}: CornerSpeedsProps) {
   const { laps, trace, finished } = state
   const passed = cornersPassed(track, corners, trace)
   const speeds = useMemo(
@@ -24,17 +39,25 @@ export function CornerSpeeds({ track, corners, state, raceLaps, shower }: Corner
     // The rest of the state changes every frame, but doesn't change the result.
     [track, corners, laps, passed, shower],
   )
-  return <Panel speeds={speeds} raceLaps={raceLaps} finished={finished} />
+  return (
+    <Panel
+      speeds={speeds}
+      raceLaps={raceLaps}
+      finished={finished}
+      selected={selected}
+      onSelect={onSelect}
+    />
+  )
 }
 
-interface PanelProps {
+interface PanelProps extends Selection {
   speeds: readonly CornerSpeed[]
   raceLaps: number
   finished: boolean
 }
 
-/** Memoised, so it only redraws when the car gets through a corner. */
-const Panel = memo(function Panel({ speeds, raceLaps, finished }: PanelProps) {
+/** Memoised, so it only redraws when the car gets through a corner or one is selected. */
+const Panel = memo(function Panel({ speeds, raceLaps, finished, selected, onSelect }: PanelProps) {
   const scale = Math.max(MIN_SCALE, ...speeds.flatMap(({ passes }) => passes.map(({ lost }) => lost ?? 0)))
   return (
     <section aria-label="Corner speeds" className="mb-4">
@@ -51,7 +74,15 @@ const Panel = memo(function Panel({ speeds, raceLaps, finished }: PanelProps) {
           </tr>
         </thead>
         {speeds.map((corner) => (
-          <Corner key={corner.name} corner={corner} scale={scale} raceLaps={raceLaps} finished={finished} />
+          <Corner
+            key={corner.name}
+            corner={corner}
+            scale={scale}
+            raceLaps={raceLaps}
+            finished={finished}
+            selected={corner.name === selected}
+            onSelect={onSelect}
+          />
         ))}
       </table>
       <p aria-hidden="true" className="flex items-center gap-1.5 text-xs text-mist">
@@ -69,17 +100,38 @@ interface CornerProps {
   scale: number
   raceLaps: number
   finished: boolean
+  selected: boolean
+  onSelect: Selection['onSelect']
 }
 
-function Corner({ corner, scale, raceLaps, finished }: CornerProps) {
+function Corner({ corner, scale, raceLaps, finished, selected, onSelect }: CornerProps) {
   const { name, passes, fastest } = corner
   const latest = passes.at(-1)
   const total = totalLost(corner)
   return (
-    <tbody>
+    // The button has no handler of its own, because its clicks reach this one.
+    <tbody
+      onClick={onSelect ? () => onSelect(selected ? null : name) : undefined}
+      className={onSelect ? 'group cursor-pointer' : undefined}
+    >
       <tr>
         <th scope="row" className="text-left font-normal whitespace-nowrap">
-          {name}
+          {onSelect ? (
+            <button
+              type="button"
+              aria-pressed={selected}
+              title={selected ? 'Clear from the map' : 'Show on the map'}
+              className={`cursor-pointer rounded-sm ${
+                selected
+                  ? '-mx-1 bg-chalk px-1 text-board'
+                  : 'underline decoration-edge underline-offset-2 group-hover:decoration-chalk'
+              }`}
+            >
+              {name}
+            </button>
+          ) : (
+            name
+          )}
         </th>
         <td className="font-semibold">{latest ? toKmh(latest.speed) : '-'}</td>
         <Comparison pass={latest} fastest={fastest} />

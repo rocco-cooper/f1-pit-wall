@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Challenge } from './components/Challenge'
 import { Controls } from './components/Controls'
 import { CornerSpeeds } from './components/CornerSpeeds'
@@ -115,6 +115,15 @@ export function App() {
   } = useSimulation(config)
   const [mapStyle, setMapStyle] = useState(readMapStyle)
   const [showCorners, setShowCorners] = useState(readShowCorners)
+  const [selectedCorner, setSelectedCorner] = useState<string | null>(null)
+  const map = useRef<HTMLDivElement>(null)
+  const selectCorner = useCallback((name: string | null) => {
+    setSelectedCorner(name)
+    if (name === null) return
+    // On phones the map is well above the corner speeds.
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    map.current?.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' })
+  }, [])
   const corners = CORNER_NAMES[circuit.id]
   const best = useBestPlan(config, state.finished)
   const { track, shower, raceLaps } = config
@@ -151,7 +160,11 @@ export function App() {
     saveShowCorners(show)
   }
   // The same race number brings the same weather, so tracks can be compared.
-  const picker = <TrackPicker circuit={circuit} onChange={(next) => start(createRace(number, next))} />
+  const changeCircuit = (next: Circuit) => {
+    setSelectedCorner(null)
+    start(createRace(number, next))
+  }
+  const picker = <TrackPicker circuit={circuit} onChange={changeCircuit} />
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -173,7 +186,10 @@ export function App() {
         <div className="flex min-w-0 flex-col">
           <PitStatus state={state} standings={standings} />
           {/* Once finished, every car is parked on the line, so the map makes way for the gaps. */}
-          <div className={`relative flex-1 sm:min-h-60 ${state.finished ? 'min-h-57' : 'min-h-40'}`}>
+          <div
+            ref={map}
+            className={`relative flex-1 sm:min-h-60 ${state.finished ? 'min-h-57' : 'min-h-40'}`}
+          >
             <div className="absolute inset-x-5 top-2 bottom-5 sm:inset-x-8 sm:bottom-8">
               {state.finished ? (
                 <GapChart laps={state.laps} rivals={rivals} shower={shower} />
@@ -184,6 +200,7 @@ export function App() {
                   onMapStyleChange={changeMapStyle}
                   showCorners={showCorners}
                   onShowCornersChange={changeShowCorners}
+                  selectedCorner={selectedCorner}
                   track={track}
                   car={pointAt(track, distance)}
                   ghost={ghost}
@@ -262,6 +279,8 @@ export function App() {
                   state={state}
                   raceLaps={raceLaps}
                   shower={shower}
+                  selected={selectedCorner}
+                  onSelect={state.finished ? null : selectCorner}
                 />
               )}
               <LapHistory laps={state.laps} fastestLap={fastestLap?.lap ?? null} />

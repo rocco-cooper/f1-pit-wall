@@ -12,12 +12,14 @@ const STYLE_NAMES: Record<MapStyle, string> = {
   terrain: 'Terrain',
 }
 
-interface TrackMapProps extends Omit<TrackViewProps, 'background' | 'corners'> {
+interface TrackMapProps extends Omit<TrackViewProps, 'background' | 'corners' | 'selectedCorner'> {
   circuitId: CircuitId
   mapStyle: MapStyle
   onMapStyleChange: (style: MapStyle) => void
   showCorners: boolean
   onShowCornersChange: (show: boolean) => void
+  /** The name of the corner to light up, or null for none. */
+  selectedCorner: string | null
 }
 
 /** The track, with corner names and an image of the real place if chosen. Needs a positioned parent, with room below for a line of text. */
@@ -27,6 +29,7 @@ export function TrackMap({
   onMapStyleChange,
   showCorners,
   onShowCornersChange,
+  selectedCorner,
   ...view
 }: TrackMapProps) {
   const { track } = view
@@ -41,7 +44,12 @@ export function TrackMap({
 
   return (
     <>
-      <TrackView {...view} background={background} corners={showCorners ? corners : null} />
+      <TrackView
+        {...view}
+        background={background}
+        corners={showCorners ? corners : null}
+        selectedCorner={corners?.find(({ name }) => name === selectedCorner) ?? null}
+      />
       {images && (
         // The top left corner is clear of the track at both Monaco and Spa.
         <select

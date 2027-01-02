@@ -7,7 +7,10 @@ const GAP = 7
 
 interface CornerNamesProps {
   track: Track
-  corners: readonly CornerName[]
+  /** Null for none. */
+  corners: readonly CornerName[] | null
+  /** Named instead of the others, whether or not there's room, or null without one. */
+  selected: CornerName | null
   /** Metres from the middle of the road to its outside. */
   roadside: number
 }
@@ -16,7 +19,12 @@ interface CornerNamesProps {
  * Names beside the track, for use in its SVG. Their size is in pixels, so they're readable on a
  * small map, which leaves out any it has no room for.
  */
-export const CornerNames = memo(function CornerNames({ track, corners, roadside }: CornerNamesProps) {
+export const CornerNames = memo(function CornerNames({
+  track,
+  corners,
+  selected,
+  roadside,
+}: CornerNamesProps) {
   const group = useRef<SVGGElement>(null)
   /** Pixels per metre, or null before it's measured. */
   const [scale, setScale] = useState<number | null>(null)
@@ -36,10 +44,12 @@ export const CornerNames = memo(function CornerNames({ track, corners, roadside 
     return () => observer.disconnect()
   }, [track])
 
+  const named = (scale: number) => (selected ? [selected] : cornersThatFit(corners ?? [], scale))
+
   return (
     <g ref={group}>
       {scale !== null &&
-        cornersThatFit(corners, scale).map(({ name, place, towards }) => {
+        named(scale).map(({ name, place, towards }) => {
           const point = fromLatLng(track, place)
           if (point === null) return null
           const reach = roadside * scale + GAP

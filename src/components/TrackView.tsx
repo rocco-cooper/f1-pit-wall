@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react'
 import type { CornerName } from '../cornerNames'
+import { stretchOf } from '../cornerSpeeds'
 import { mapLayout, type MapLayout } from '../mapLayout'
 import type { ImageArea } from '../mapImages'
 import { pointAt, type Track, type Vec2 } from '../sim'
@@ -28,6 +29,8 @@ export interface TrackViewProps {
   background: Background | null
   /** The corners to name, or null for none. */
   corners: readonly CornerName[] | null
+  /** The corner to light up, named even if the others aren't, or null for none. */
+  selectedCorner: CornerName | null
 }
 
 interface Background extends ImageArea {
@@ -44,6 +47,7 @@ export function TrackView({
   wetness,
   background,
   corners,
+  selectedCorner,
 }: TrackViewProps) {
   const layout = useMemo(() => mapLayout(track), [track])
   const { size, viewBox } = layout
@@ -52,7 +56,7 @@ export function TrackView({
       viewBox={viewBox.join(' ')}
       className="size-full"
       role="img"
-      aria-label={`Map of ${track.name} showing the position of each car`}
+      aria-label={`Map of ${track.name} showing the position of each car${selectedCorner ? `, with ${selectedCorner.name} highlighted` : ''}`}
     >
       <Circuit
         track={track}
@@ -61,8 +65,14 @@ export function TrackView({
         wetness={Math.round(wetness * 50) / 50}
         background={background}
       />
-      {corners && (
-        <CornerNames track={track} corners={corners} roadside={(layout.edge * CASING) / 2} />
+      {selectedCorner && <Highlight track={track} corner={selectedCorner} width={layout.road} />}
+      {(corners || selectedCorner) && (
+        <CornerNames
+          track={track}
+          corners={corners}
+          selected={selectedCorner}
+          roadside={(layout.edge * CASING) / 2}
+        />
       )}
       {ghost && (
         <circle
@@ -127,7 +137,7 @@ const Circuit = memo(function Circuit({
   wetness,
   background,
 }: CircuitProps) {
-  const outline = `M${track.points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}Z`
+  const outline = `M${pathThrough(track.points)}Z`
   return (
     <g fill="none" strokeLinejoin="round">
       {background && (
@@ -156,6 +166,31 @@ const Circuit = memo(function Circuit({
     </g>
   )
 })
+
+/** Lights up the road that a corner's speed and time are measured over. */
+const Highlight = memo(function Highlight({
+  track,
+  corner,
+  width,
+}: {
+  track: Track
+  corner: CornerName
+  width: number
+}) {
+  const { from, to } = stretchOf(track, corner)
+  return (
+    <path
+      d={`M${pathThrough(track.points.slice(from, to + 1))}`}
+      strokeWidth={width}
+      strokeLinejoin="round"
+      className="fill-none stroke-chalk"
+    />
+  )
+})
+
+function pathThrough(points: readonly Vec2[]): string {
+  return points.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join('L')
+}
 
 /** Turns yellow when the car will stop there at the end of the lap. */
 function StartLine({ track, size, boxing }: { track: Track; size: number; boxing: boolean }) {

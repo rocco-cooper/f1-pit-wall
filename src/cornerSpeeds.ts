@@ -76,7 +76,7 @@ export function totalLost({ passes, fastest }: CornerSpeed): number | null {
   return fastest && passes.reduce((sum, { lost }) => sum + (lost ?? 0), 0)
 }
 
-interface Stretch {
+export interface Stretch {
   readonly from: number
   readonly at: number
   readonly to: number
@@ -86,7 +86,7 @@ interface Stretch {
 const stretches = new WeakMap<CornerName, { track: Track; stretch: Stretch }>()
 
 /** The track points where a corner's measurement starts, where the corner is, and where it ends. */
-function stretchOf(track: Track, corner: CornerName): Stretch {
+export function stretchOf(track: Track, corner: CornerName): Stretch {
   const known = stretches.get(corner)
   if (known?.track === track) return known.stretch
   const place = fromLatLng(track, corner.place)

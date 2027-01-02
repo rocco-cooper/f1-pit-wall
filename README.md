@@ -123,7 +123,7 @@ change together. Brake fade would break that, so it needs its own change.
   La Source, Eau Rouge, Raidillon, Pouhon and Blanchimont at Spa. The Corners checkbox hides them,
   and your choice is remembered on your device.
 - A small map leaves out names it has no room for: Raidillon and Pouhon on phones, and Pouhon on tablets
-  and short desktop windows. They're still in the corner speeds panel.
+  and short desktop windows. They're still in the corner speeds panel, and selecting one there names it.
 - They stay the same size on any screen, and cars drive over them.
 - **To add one:** put it in `CORNER_NAMES` in `cornerNames.ts`, with the coordinates of a point
   from the circuit's trace and which way its name should sit. Check that it's clear of the road and
@@ -140,6 +140,8 @@ change together. Brake fade would break that, so it needs its own change.
 - Eau Rouge and Raidillon are 90 m apart, so about 60 m of road counts towards both. Don't add their
   times together.
 - There's a bar for each lap, blue if the track was wet there. Its height includes tire wear too.
+- Tap a corner to light up those 150 m on the map, with its name alone, and again to clear it. On
+  phones the page scrolls up to the map. After the finish there's no map, so you can't.
 - It's all worked out from the times in each lap's `trace`, so the engine knows nothing about it.
   Corners added to `CORNER_NAMES` appear in the panel.
 

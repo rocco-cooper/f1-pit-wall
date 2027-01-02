@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { CORNER_NAMES } from './cornerNames'
-import { cornerSpeeds, cornersPassed, totalLost } from './cornerSpeeds'
+import { cornerSpeeds, cornersPassed, stretchOf, totalLost } from './cornerSpeeds'
 import {
   circuitById,
   createSimulation,
@@ -43,6 +43,20 @@ function driveTo({ sim }: ReturnType<typeof raceAt>, lap: number, distance: numb
   while (state.lap < lap || state.distance < distance) state = sim.advance(1 / 60)
   return state
 }
+
+test.each(['monaco', 'spa'] as const)('every stretch at %s is the 150 m around its corner', (id) => {
+  const { track, corners } = raceAt(id, 100)
+  for (const corner of corners) {
+    const { from, at, to } = stretchOf(track, corner)
+    const place = fromLatLng(track, corner.place)!
+    const point = track.points[at]
+    expect(Math.hypot(point.x - place.x, point.y - place.y)).toBeLessThan(track.spacing)
+    expect(from).toBeGreaterThanOrEqual(0)
+    expect(to).toBeLessThan(track.points.length)
+    expect(Math.abs((at - from) * track.spacing - 75)).toBeLessThan(track.spacing)
+    expect(Math.abs((to - at) * track.spacing - 75)).toBeLessThan(track.spacing)
+  }
+})
 
 // Averaging over 5 m hides the very slowest instant, most of all at Eau Rouge and Raidillon.
 test.each([
