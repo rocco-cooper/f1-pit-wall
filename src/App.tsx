@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Challenge } from './components/Challenge'
 import { Controls } from './components/Controls'
 import { CornerSpeeds } from './components/CornerSpeeds'
 import { Debrief } from './components/Debrief'
 import { GapChart } from './components/GapChart'
 import { LapHistory } from './components/LapHistory'
+import { PinnedMap } from './components/PinnedMap'
 import { PitControls } from './components/PitControls'
 import { PitStatus } from './components/PitStatus'
 import { RaceLink } from './components/RaceLink'
@@ -16,6 +18,7 @@ import { WeatherStatus } from './components/WeatherStatus'
 import { CORNER_NAMES, readShowCorners, saveShowCorners } from './cornerNames'
 import { formatLapTime } from './format'
 import { useBestPlan } from './hooks/useBestPlan'
+import { useMediaQuery } from './hooks/useMediaQuery'
 import { useSimulation } from './hooks/useSimulation'
 import { readMapStyle, saveMapStyle, type MapStyle } from './mapStyle'
 import { linkToRace, randomRace, readLink, type LinkChallenge } from './raceLink'
@@ -47,6 +50,9 @@ const RACE_CONFIG: Pick<SimConfig, 'car' | 'startingCompound' | 'startingFuel'> 
   startingCompound: 'medium',
   startingFuel: 100,
 }
+
+/** Screens narrower than Tailwind's `sm`. */
+const PHONE = '(width < 40rem)'
 
 /** The car that comes with a friend's link. */
 const FRIEND = { name: 'F', note: 'friend’s car' }
@@ -124,17 +130,43 @@ export function App() {
   const [selectedCorner, setSelectedCorner] = useState<string | null>(null)
   const map = useRef<HTMLDivElement>(null)
   const cornerSpeeds = useRef<HTMLDivElement>(null)
-  // On phones the map is well above the corner speeds, so selecting in one scrolls to the other.
-  const selectFromPanel = useCallback((name: string | null) => {
-    setSelectedCorner(name)
-    if (name !== null) bringIntoView(map.current)
-  }, [])
+  const pinnedMap = useRef<HTMLDivElement>(null)
+  const isPhone = useMediaQuery(PHONE)
+  // Only a table row, because the maps' labels have the corner's name too.
+  const rowOf = (name: string) =>
+    cornerSpeeds.current?.querySelector(`tbody[data-corner="${CSS.escape(name)}"]`)
+  // Below lg the map is well above the corner speeds, so selecting in one scrolls to the other.
+  // Phones pin a small map above the corner speeds instead of scrolling up.
+  const selectFromPanel = useCallback(
+    (name: string | null) => {
+      if (!isPhone) {
+        setSelectedCorner(name)
+        if (name !== null) bringIntoView(map.current)
+        return
+      }
+      // The pinned map pushes the rows down as it appears, so scroll by as much to keep them still.
+      const rowsTop = () => cornerSpeeds.current?.querySelector('table')?.getBoundingClientRect().top ?? 0
+      const before = rowsTop()
+      flushSync(() => setSelectedCorner(name))
+      window.scrollBy({ top: rowsTop() - before, behavior: 'instant' })
+
+      const row = name === null ? null : rowOf(name)
+      if (!row || !pinnedMap.current) return
+      const covered = row.getBoundingClientRect().top < pinnedMap.current.getBoundingClientRect().bottom
+      if (covered) bringIntoView(row)
+    },
+    [isPhone],
+  )
   const selectFromMap = (name: string | null) => {
-    setSelectedCorner(name)
-    if (name === null) return
-    bringIntoView(cornerSpeeds.current?.querySelector(`[data-corner="${CSS.escape(name)}"]`))
+    // Straight away, so that the pinned map is there before measuring how far to scroll.
+    flushSync(() => setSelectedCorner(name))
+    if (name !== null) bringIntoView(rowOf(name))
   }
+  const selectFromPinnedMap = (name: string | null) =>
+    name === null ? selectFromPanel(null) : selectFromMap(name)
   const corners = CORNER_NAMES[circuit.id]
+  const pinnedCorner =
+    isPhone && !state.finished ? corners?.find(({ name }) => name === selectedCorner) : undefined
   const best = useBestPlan(config, state.finished)
   const { track, shower, raceLaps } = config
   const { fastestLap, distance, lapTime, raceTime } = state
@@ -149,6 +181,16 @@ export function App() {
   // The car is back on the line once finished, so there is no gap left to measure.
   const gap =
     fastestLap && !state.finished ? gapToGhost(fastestLap, track, distance, lapTime) : null
+
+  const view = {
+    track,
+    car: pointAt(track, distance),
+    ghost,
+    rivals: rivalPoints,
+    boxing: state.boxRequest !== null,
+    inPits: state.pitTimeLeft > 0,
+    wetness,
+  }
 
   // Keeps the address a link to this race, and the challenge through a refresh.
   useEffect(() => {
@@ -205,6 +247,7 @@ export function App() {
                 <GapChart laps={state.laps} rivals={rivals} shower={shower} />
               ) : (
                 <TrackMap
+                  {...view}
                   circuitId={circuit.id}
                   mapStyle={mapStyle}
                   onMapStyleChange={changeMapStyle}
@@ -212,13 +255,6 @@ export function App() {
                   onShowCornersChange={changeShowCorners}
                   selectedCorner={selectedCorner}
                   onSelectCorner={selectFromMap}
-                  track={track}
-                  car={pointAt(track, distance)}
-                  ghost={ghost}
-                  rivals={rivalPoints}
-                  boxing={state.boxRequest !== null}
-                  inPits={state.pitTimeLeft > 0}
-                  wetness={wetness}
                 />
               )}
             </div>
@@ -285,6 +321,15 @@ export function App() {
               )}
               {corners && (
                 <div ref={cornerSpeeds}>
+                  {pinnedCorner && (
+                    <PinnedMap
+                      {...view}
+                      ref={pinnedMap}
+                      corners={corners}
+                      selectedCorner={pinnedCorner}
+                      onSelectCorner={selectFromPinnedMap}
+                    />
+                  )}
                   <CornerSpeeds
                     track={track}
                     corners={corners}

@@ -34,6 +34,7 @@ src/
     tracks/            Circuit layouts, and each one's pit stops, tire wear and race length
     index.ts           Public API; the UI imports only from here
   hooks/useSimulation  Connects the engine to animation frames, sets playback speed
+  hooks/useMediaQuery  Tells whether the page matches a media query, such as a phone's width
   hooks/useImage       Loads a map image before it's shown
   hooks/useBestPlan    Runs the search in a worker once a race is finished
   bestPlan.worker.ts   The worker
@@ -140,9 +141,11 @@ change together. Brake fade would break that, so it needs its own change.
 - Eau Rouge and Raidillon are 90 m apart, so about 60 m of road counts towards both. Don't add their
   times together.
 - There's a bar for each lap, blue if the track was wet there. Its height includes tire wear too.
-- Tap a corner to light up those 150 m on the map, with its name alone, and again to clear it. On
-  phones the page scrolls up to the map. After the finish there's no map, so you can't.
-- Or tap a corner or its name on the map, which scrolls to its row. The nearest corner within 24
+- Tap a corner to light up those 150 m on the map, with its name alone, and again to clear it.
+  Below 1024 px the page scrolls up to the map, except on phones (below 640 px), where a small map
+  stays pinned above the rows instead. It's always the Night style, as an image would need its
+  credit. After the finish there's no map, so you can't.
+- Or tap a corner or its name on either map, which scrolls to its row. The nearest corner within 24
   pixels counts, named or not. Ones less than 12 pixels apart can't be told apart by touch, so taps
   step through them: on small maps, Eau Rouge, then Raidillon, then neither. The rules are
   in `cornerTap.ts`.
